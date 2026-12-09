@@ -49,21 +49,7 @@ export default function VerifySearchPage() {
           </form>
 
           <p style={{ fontSize: "0.8rem", color: "var(--ink-muted)", marginTop: 16 }}>
-            Contoh nomor sertifikat aktif untuk uji coba:{" "}
-            <button
-              type="button"
-              onClick={() => router.push("/verify/ABS-2026-0201")}
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                fontFamily: "var(--font-mono)",
-                color: "var(--brand-navy)",
-                textDecoration: "underline",
-              }}
-            >
-              ABS-2026-0201
-            </button>
+            Format nomor sertifikat resmi Absolfin: <code style={{ fontFamily: "var(--font-mono)" }}>ABS-2026-XXXX</code>
           </p>
         </div>
       </div>

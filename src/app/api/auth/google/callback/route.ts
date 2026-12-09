@@ -60,6 +60,9 @@ export async function GET(req: Request) {
       return NextResponse.redirect(new URL("/login?error=google_no_email", origin));
     }
 
+    const SUPER_ADMINS = ["marketingabsolfin@gmail.com", "absolfin88@gmail.com"];
+    const isSuperAdmin = SUPER_ADMINS.includes(email);
+
     let user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       user = await prisma.user.create({
@@ -68,14 +71,18 @@ export async function GET(req: Request) {
           email,
           googleId,
           avatarUrl,
-          role: "STUDENT",
-          segment: "UMUM",
+          role: isSuperAdmin ? "ADMIN" : "STUDENT",
+          segment: isSuperAdmin ? "KORPORAT" : "UMUM",
         },
       });
-    } else if (!user.googleId || (avatarUrl && user.avatarUrl !== avatarUrl)) {
+    } else if (!user.googleId || (avatarUrl && user.avatarUrl !== avatarUrl) || (isSuperAdmin && user.role !== "ADMIN")) {
       user = await prisma.user.update({
         where: { id: user.id },
-        data: { googleId: user.googleId || googleId, avatarUrl: avatarUrl || user.avatarUrl },
+        data: {
+          googleId: user.googleId || googleId,
+          avatarUrl: avatarUrl || user.avatarUrl,
+          ...(isSuperAdmin ? { role: "ADMIN" } : {}),
+        },
       });
     }
 
