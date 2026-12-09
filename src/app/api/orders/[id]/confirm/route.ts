@@ -32,6 +32,7 @@ export async function PATCH(
       where: { id },
       data: {
         status: "PAID",
+        confirmedByName: user.name,
         paidAt: new Date(),
       },
     });

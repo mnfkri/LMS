@@ -15,6 +15,7 @@ import { AdminOrderConfirmButton } from "@/components/AdminOrderConfirmButton";
 import { VoucherManager } from "@/components/VoucherManager";
 import { ProofPreviewModal } from "@/components/ProofPreviewModal";
 import { DashboardTabs } from "@/components/DashboardTabs";
+import { UserRoleManager } from "@/components/UserRoleManager";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -294,9 +295,24 @@ export default async function DashboardPage() {
   }
 
   // ADMIN & INSTRUCTOR TABBED WORKSPACE (Anti-Scroll)
-  const [students, courses, enrollments, orders, vouchers, certificates] = await Promise.all([
+  const [students, allUsers, courses, enrollments, orders, vouchers, certificates] = await Promise.all([
     prisma.user.findMany({ where: { role: "STUDENT" } }),
+    user.role === "ADMIN"
+      ? prisma.user.findMany({
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            segment: true,
+            organization: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+        })
+      : Promise.resolve([]),
     prisma.course.findMany({
+      where: user.role === "INSTRUCTOR" ? { instructorId: user.id } : {},
       include: { _count: { select: { enrollments: true, certificates: true } } },
       orderBy: { createdAt: "desc" },
     }),
@@ -376,11 +392,25 @@ export default async function DashboardPage() {
                     </td>
                     <td>
                       {ord.status === "PAID" ? (
-                        <span className="badge badge-emerald">
-                          <CheckCircle2 size={12} strokeWidth={1.5} /> Lunas
-                        </span>
+                        <div>
+                          <span className="badge badge-emerald">
+                            <CheckCircle2 size={12} strokeWidth={1.5} /> Lunas
+                          </span>
+                          {ord.confirmedByName && (
+                            <div style={{ fontSize: "0.72rem", color: "var(--ink-muted)", marginTop: 2 }}>
+                              Oleh: {ord.confirmedByName}
+                            </div>
+                          )}
+                        </div>
                       ) : ord.status === "CANCELLED" ? (
-                        <span className="badge badge-neutral">Ditolak / dibatalkan</span>
+                        <div>
+                          <span className="badge badge-neutral">Ditolak / dibatalkan</span>
+                          {ord.confirmedByName && (
+                            <div style={{ fontSize: "0.72rem", color: "var(--ink-muted)", marginTop: 2 }}>
+                              Oleh: {ord.confirmedByName}
+                            </div>
+                          )}
+                        </div>
                       ) : user.role === "ADMIN" ? (
                         <AdminOrderConfirmButton orderId={ord.id} />
                       ) : (
@@ -397,7 +427,7 @@ export default async function DashboardPage() {
     },
     {
       id: "curriculum",
-      label: "Kurikulum & pelatihan",
+      label: user.role === "INSTRUCTOR" ? "Kurikulum saya" : "Kurikulum & pelatihan",
       count: courses.length,
       content: (
         <div>
@@ -444,6 +474,20 @@ export default async function DashboardPage() {
             label: "Kode voucher",
             count: vouchers.length,
             content: <VoucherManager initialVouchers={vouchers} />,
+          },
+          {
+            id: "users",
+            label: "Kelola pengguna",
+            count: allUsers.length,
+            content: (
+              <UserRoleManager
+                users={allUsers.map((u) => ({
+                  ...u,
+                  createdAt: u.createdAt.toISOString(),
+                }))}
+                currentAdminId={user.id}
+              />
+            ),
           },
         ]
       : []),

@@ -221,6 +221,25 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
     }
   }
 
+  async function handleDeleteQuestion(target: "module" | "final", questionId: string) {
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      const res = await fetch(
+        `/api/admin/quiz-questions?target=${target}&questionId=${questionId}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        setStatusMsg("Soal berhasil dihapus.");
+        router.refresh();
+      } else {
+        setErrorMsg("Gagal menghapus soal.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       {statusMsg && <div className="alert-success">{statusMsg}</div>}
@@ -229,7 +248,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
       {/* 1. Course Settings & Real Photo URL */}
       <form onSubmit={saveCourseSettings} className="surface-card">
         <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 16 }}>
-          Pengaturan Program, Harga &amp; Sampul Foto Asli
+          Pengaturan program, harga &amp; sampul foto asli
         </h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
           <div className="form-group">
@@ -260,10 +279,10 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
         </button>
       </form>
 
-      {/* 2. Current Modules & Lessons List */}
+      {/* 2. Current Modules, Lessons & Questions List */}
       <div className="surface-card">
         <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 16 }}>
-          Struktur Modul &amp; Materi ({course.modules.length} modul)
+          Struktur modul, materi &amp; soal ({course.modules.length} modul)
         </h2>
         {course.modules.map((mod) => (
           <div key={mod.id} className="syllabus-module">
@@ -281,7 +300,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
                       {les.order}. {les.title}
                     </span>
                     <span style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginLeft: 8 }}>
-                      ({les.type} · {les.durationMin} mnt · timer {les.minWatchSec} dtk{les.isFreePreview ? " · Pratinjau Gratis" : ""})
+                      ({les.type} · {les.durationMin} mnt · timer {les.minWatchSec} dtk{les.isFreePreview ? " · Pratinjau gratis" : ""})
                     </span>
                   </div>
                   <button
@@ -295,15 +314,53 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
                 </div>
               ))}
               {mod.moduleQuiz && (
-                <div className="syllabus-lesson-row" style={{ background: "var(--bg-canvas)" }}>
-                  <span style={{ fontSize: "0.84rem", fontWeight: 500 }}>
-                    {mod.moduleQuiz.title} ({mod.moduleQuiz.questions.length} soal)
-                  </span>
+                <div style={{ background: "var(--bg-canvas)", borderTop: "1px solid var(--border-subtle)" }}>
+                  <div className="syllabus-lesson-row" style={{ fontWeight: 500, fontSize: "0.84rem" }}>
+                    <span>{mod.moduleQuiz.title} ({mod.moduleQuiz.questions.length} soal)</span>
+                  </div>
+                  {mod.moduleQuiz.questions.map((q) => (
+                    <div key={q.id} className="syllabus-lesson-row" style={{ paddingLeft: 28, fontSize: "0.82rem", color: "var(--ink-secondary)" }}>
+                      <span>Soal {q.order}: {q.prompt}</span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => handleDeleteQuestion("module", q.id)}
+                        title="Hapus soal"
+                      >
+                        <Trash2 size={14} strokeWidth={1.5} />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           </div>
         ))}
+
+        {course.quiz && (
+          <div className="syllabus-module" style={{ marginTop: 16 }}>
+            <div className="syllabus-module-head">
+              <div style={{ fontWeight: 600 }}>
+                {course.quiz.title} ({course.quiz.questions.length} soal)
+              </div>
+            </div>
+            <div>
+              {course.quiz.questions.map((q) => (
+                <div key={q.id} className="syllabus-lesson-row" style={{ fontSize: "0.84rem", color: "var(--ink-secondary)" }}>
+                  <span>Soal {q.order}: {q.prompt}</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => handleDeleteQuestion("final", q.id)}
+                    title="Hapus soal ujian akhir"
+                  >
+                    <Trash2 size={14} strokeWidth={1.5} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Add Module Form */}
         <form onSubmit={handleAddModule} style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--border-subtle)" }}>

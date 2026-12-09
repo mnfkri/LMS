@@ -46,11 +46,13 @@ export default async function VerifyCertificateResultPage({
             </div>
 
             <h1 style={{ fontFamily: "var(--font-serif)", fontSize: "1.9rem", fontWeight: 500, marginBottom: 6 }}>
-              {cert.user.name}
+              {cert.recipientName || cert.user.name}
             </h1>
             <p style={{ fontSize: "0.9rem", color: "var(--ink-secondary)", marginBottom: 24 }}>
               Kategori {AUDIENCE_LABELS[cert.user.segment] || cert.user.segment}
-              {cert.user.organization ? ` · ${cert.user.organization}` : ""}
+              {(cert.recipientOrg ?? cert.user.organization)
+                ? ` · ${cert.recipientOrg ?? cert.user.organization}`
+                : ""}
             </p>
 
             <div className="table-wrap" style={{ marginBottom: 24 }}>

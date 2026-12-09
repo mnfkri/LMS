@@ -20,9 +20,9 @@ type SubmissionResult = {
   details: Array<{
     questionId: string;
     selected: number;
-    correctIndex: number;
+    correctIndex?: number;
     isCorrect: boolean;
-    explanation: string;
+    explanation?: string;
   }>;
   certificate: { id: string; certificateNo: string } | null;
 };
@@ -207,8 +207,13 @@ export function QuizRunner({
                   const selected = answers[qIdx] === optIdx;
                   let stateClass = selected ? "selected" : "";
                   if (detail) {
-                    if (optIdx === detail.correctIndex) stateClass = "correct";
-                    else if (selected && !detail.isCorrect) stateClass = "incorrect";
+                    if (typeof detail.correctIndex === "number" && optIdx === detail.correctIndex) {
+                      stateClass = "correct";
+                    } else if (selected && !detail.isCorrect) {
+                      stateClass = "incorrect";
+                    } else if (selected && detail.isCorrect) {
+                      stateClass = "correct";
+                    }
                   }
 
                   return (
@@ -247,7 +252,7 @@ export function QuizRunner({
                 })}
               </div>
 
-              {detail && (
+              {detail && detail.explanation && (
                 <div
                   style={{
                     marginTop: 14,
@@ -260,6 +265,17 @@ export function QuizRunner({
                 >
                   <strong style={{ color: "var(--ink-primary)" }}>Pembahasan: </strong>
                   {detail.explanation}
+                </div>
+              )}
+              {detail && !detail.explanation && !detail.isCorrect && (
+                <div
+                  style={{
+                    marginTop: 12,
+                    fontSize: "0.82rem",
+                    color: "var(--ink-muted)",
+                  }}
+                >
+                  Jawaban belum tepat. Pelajari kembali materi terkait — pembahasan lengkap tampil setelah lulus ujian.
                 </div>
               )}
             </div>

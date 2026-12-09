@@ -98,11 +98,13 @@ export default async function CertificateDetailPage({
               Dengan ini menyatakan bahwa
             </p>
 
-            <div className="certificate-recipient">{cert.user.name}</div>
+            <div className="certificate-recipient">{cert.recipientName || cert.user.name}</div>
 
             <p style={{ color: "var(--ink-secondary)", fontSize: "0.88rem", marginBottom: 20 }}>
               Kategori {AUDIENCE_LABELS[cert.user.segment] || cert.user.segment}
-              {cert.user.organization ? ` · ${cert.user.organization}` : ""}
+              {(cert.recipientOrg ?? cert.user.organization)
+                ? ` · ${cert.recipientOrg ?? cert.user.organization}`
+                : ""}
             </p>
 
             <p style={{ color: "var(--ink-muted)", fontSize: "0.9rem", marginBottom: 8 }}>

@@ -30,7 +30,10 @@ export async function PATCH(
 
     const updated = await prisma.order.update({
       where: { id },
-      data: { status: "CANCELLED" },
+      data: {
+        status: "CANCELLED",
+        confirmedByName: user.name,
+      },
     });
 
     return NextResponse.json({ order: updated });

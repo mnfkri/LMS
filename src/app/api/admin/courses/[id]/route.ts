@@ -13,6 +13,14 @@ export async function PATCH(
     }
 
     const { id } = await context.params;
+    const existing = await prisma.course.findUnique({ where: { id }, select: { instructorId: true } });
+    if (!existing) {
+      return NextResponse.json({ error: "Kursus tidak ditemukan." }, { status: 404 });
+    }
+    if (user.role === "INSTRUCTOR" && existing.instructorId !== user.id) {
+      return NextResponse.json({ error: "Anda hanya dapat mengedit pelatihan milik Anda sendiri." }, { status: 403 });
+    }
+
     const body = await req.json();
 
     const updated = await prisma.course.update({

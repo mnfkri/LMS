@@ -13,6 +13,14 @@ export async function POST(
     }
 
     const { id: courseId } = await context.params;
+    const existing = await prisma.course.findUnique({ where: { id: courseId }, select: { instructorId: true } });
+    if (!existing) {
+      return NextResponse.json({ error: "Kursus tidak ditemukan." }, { status: 404 });
+    }
+    if (user.role === "INSTRUCTOR" && existing.instructorId !== user.id) {
+      return NextResponse.json({ error: "Anda hanya dapat menambah modul pada pelatihan milik Anda." }, { status: 403 });
+    }
+
     const body = await req.json();
     const title = String(body.title || "").trim();
     const description = String(body.description || "Modul pembelajaran pasar modal.").trim();

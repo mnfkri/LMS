@@ -57,6 +57,21 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
     }
   }
 
+  async function handleToggleActive(voucherId: string, nextActive: boolean) {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/vouchers/${voucherId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: nextActive }),
+      });
+      if (res.ok) router.refresh();
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="surface-card" style={{ marginBottom: 28 }}>
       <div
@@ -70,12 +85,12 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
         }}
       >
         <div>
-          <h2 style={{ fontSize: "1.15rem", display: "flex", alignItems: "center", gap: 8 }}>
-            <Ticket size={18} color="var(--brand-gold)" />
-            <span>Kode Voucher Korporat &amp; Kampus ({initialVouchers.length})</span>
+          <h2 style={{ fontSize: "1.1rem", fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
+            <Ticket size={16} strokeWidth={1.5} color="var(--ink-muted)" />
+            <span>Kode voucher korporat &amp; kampus ({initialVouchers.length})</span>
           </h2>
           <p style={{ fontSize: "0.85rem", color: "var(--ink-secondary)" }}>
-            Bagikan kode voucher ke peserta KSPM/Kampus atau HRD Perusahaan untuk diskon atau akses 100% gratis.
+            Bagikan kode voucher ke peserta KSPM/Kampus atau HRD Perusahaan untuk diskon atau akses 100% gratis
           </p>
         </div>
         <button
@@ -84,8 +99,8 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
           className="btn btn-secondary btn-sm"
           onClick={() => setOpen((v) => !v)}
         >
-          <PlusCircle size={15} />
-          <span>{open ? "Tutup Form" : "Buat Voucher Baru"}</span>
+          <PlusCircle size={15} strokeWidth={1.5} />
+          <span>{open ? "Tutup form" : "Buat voucher baru"}</span>
         </button>
       </div>
 
@@ -104,7 +119,7 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
           {success && <div className="alert-success">{success}</div>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label htmlFor="v-code" className="form-label">Kode Voucher</label>
+              <label htmlFor="v-code" className="form-label">Kode voucher</label>
               <input
                 id="v-code"
                 className="input"
@@ -127,7 +142,7 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
               />
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label htmlFor="v-max" className="form-label">Kuota Kursi</label>
+              <label htmlFor="v-max" className="form-label">Kuota kursi</label>
               <input
                 id="v-max"
                 type="number"
@@ -156,7 +171,7 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
             style={{ marginTop: 12 }}
             disabled={loading}
           >
-            {loading ? "Menyimpan..." : "Simpan Kode Voucher"}
+            {loading ? "Menyimpan..." : "Simpan kode voucher"}
           </button>
         </form>
       )}
@@ -168,18 +183,19 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
               <th>Kode</th>
               <th>Keterangan</th>
               <th>Diskon</th>
-              <th>Terpakai / Kuota</th>
+              <th>Terpakai / kuota</th>
               <th>Status</th>
+              <th>Aksi</th>
             </tr>
           </thead>
           <tbody>
             {initialVouchers.map((v) => (
               <tr key={v.id}>
-                <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--brand-navy)" }}>
+                <td style={{ fontFamily: "var(--font-mono)", fontWeight: 500, color: "var(--brand-navy)" }}>
                   {v.code}
                 </td>
                 <td>{v.description}</td>
-                <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--brand-emerald)" }}>
+                <td style={{ fontFamily: "var(--font-mono)", fontWeight: 500, color: "var(--brand-emerald)" }}>
                   {v.discountPercent}%
                 </td>
                 <td style={{ fontFamily: "var(--font-mono)" }}>
@@ -187,8 +203,18 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
                 </td>
                 <td>
                   <span className={`badge ${v.active && v.usedCount < v.maxUses ? "badge-emerald" : "badge-neutral"}`}>
-                    {v.active && v.usedCount < v.maxUses ? "Aktif" : "Habis / Nonaktif"}
+                    {v.active && v.usedCount < v.maxUses ? "Aktif" : "Nonaktif / habis"}
                   </span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={loading}
+                    onClick={() => handleToggleActive(v.id, !v.active)}
+                  >
+                    {v.active ? "Nonaktifkan" : "Aktifkan"}
+                  </button>
                 </td>
               </tr>
             ))}

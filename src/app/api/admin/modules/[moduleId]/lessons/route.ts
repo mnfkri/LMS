@@ -13,6 +13,17 @@ export async function POST(
     }
 
     const { moduleId } = await context.params;
+    const mod = await prisma.module.findUnique({
+      where: { id: moduleId },
+      include: { course: { select: { instructorId: true } } },
+    });
+    if (!mod) {
+      return NextResponse.json({ error: "Modul tidak ditemukan." }, { status: 404 });
+    }
+    if (user.role === "INSTRUCTOR" && mod.course.instructorId !== user.id) {
+      return NextResponse.json({ error: "Anda hanya dapat mengelola materi pada pelatihan milik Anda." }, { status: 403 });
+    }
+
     const body = await req.json();
     const title = String(body.title || "").trim();
     const type = ["VIDEO", "PPT", "ARTICLE", "DOCUMENT"].includes(body.type)
@@ -65,6 +76,15 @@ export async function DELETE(req: Request) {
   const lessonId = searchParams.get("lessonId");
   if (!lessonId) {
     return NextResponse.json({ error: "lessonId wajib diisi." }, { status: 400 });
+  }
+
+  const les = await prisma.lesson.findUnique({
+    where: { id: lessonId },
+    include: { module: { include: { course: { select: { instructorId: true } } } } },
+  });
+  if (!les) return NextResponse.json({ error: "Materi tidak ditemukan." }, { status: 404 });
+  if (user.role === "INSTRUCTOR" && les.module.course.instructorId !== user.id) {
+    return NextResponse.json({ error: "Anda hanya dapat menghapus materi pada pelatihan milik Anda." }, { status: 403 });
   }
 
   await prisma.lesson.delete({ where: { id: lessonId } });

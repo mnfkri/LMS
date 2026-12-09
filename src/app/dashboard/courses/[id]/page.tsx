@@ -35,6 +35,9 @@ export default async function AdminCourseEditorPage({
   });
 
   if (!course) notFound();
+  if (user.role === "INSTRUCTOR" && course.instructorId !== user.id) {
+    redirect("/dashboard");
+  }
 
   return (
     <div className="section">

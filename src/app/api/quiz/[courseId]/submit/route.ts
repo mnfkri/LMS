@@ -98,6 +98,17 @@ export async function POST(
     const score = Math.round((correctCount / quiz.questions.length) * 100);
     const passed = score >= quiz.passingScore;
 
+    // Hide answer key & explanations if the student did not pass (prevent answer-key harvesting)
+    const safeDetails = details.map((d) =>
+      passed
+        ? d
+        : {
+            questionId: d.questionId,
+            selected: d.selected,
+            isCorrect: d.isCorrect,
+          }
+    );
+
     const attempt = await prisma.quizAttempt.create({
       data: {
         userId: user.id,
@@ -137,6 +148,8 @@ export async function POST(
             certificateNo: certNo,
             userId: user.id,
             courseId,
+            recipientName: user.name,
+            recipientOrg: user.organization,
             score,
           },
         });
@@ -150,7 +163,7 @@ export async function POST(
       passingScore: quiz.passingScore,
       correctCount,
       totalQuestions: quiz.questions.length,
-      details,
+      details: safeDetails,
       certificate,
     });
   } catch (err) {

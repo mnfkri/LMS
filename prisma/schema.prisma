@@ -82,10 +82,11 @@ model Order {
   voucherCode    String?
   status         String    @default("PENDING") // PENDING | PAID | CANCELLED
   paymentMethod  String    @default("TRANSFER_MANUAL") // TRANSFER_MANUAL | DEMO_INSTANT | VOUCHER_100
-  paymentNote    String?
-  proofUrl       String?
-  paidAt         DateTime?
-  createdAt      DateTime  @default(now())
+  paymentNote     String?
+  proofUrl        String?
+  confirmedByName String?
+  paidAt          DateTime?
+  createdAt       DateTime  @default(now())
 }
 
 model Voucher {
@@ -231,6 +232,8 @@ model Certificate {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   courseId      String
   course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  recipientName String?
+  recipientOrg  String?
   score         Int
   issuedAt      DateTime @default(now())
 
