@@ -44,11 +44,11 @@ export default async function AdminCourseEditorPage({
       <div className="container" style={{ maxWidth: 960 }}>
         <Link href="/dashboard" className="btn btn-ghost btn-sm" style={{ paddingLeft: 0, marginBottom: 16 }}>
           <ArrowLeft size={16} strokeWidth={1.5} />
-          <span>Kembali ke Panel Admin</span>
+          <span>{user.role === "INSTRUCTOR" ? "Kembali ke Panel Pengajar" : "Kembali ke Panel Admin"}</span>
         </Link>
 
         <div style={{ marginBottom: 24 }}>
-          <p className="hero-eyebrow" style={{ marginBottom: 8 }}>Editor Kurikulum &amp; Bank Soal</p>
+          <p className="hero-eyebrow" style={{ marginBottom: 8 }}>Kelola Materi Video, PPT &amp; Add-On Excel</p>
           <h1 className="section-title">{course.title}</h1>
         </div>
 

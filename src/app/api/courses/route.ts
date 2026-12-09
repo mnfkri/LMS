@@ -128,54 +128,8 @@ export async function POST(req: Request) {
                   },
                 ],
               },
-              moduleQuiz: {
-                create: {
-                  title: `Mini-Quiz Modul 1: ${moduleTitle}`,
-                  passingScore: 70,
-                  questions: {
-                    create: [
-                      {
-                        order: 1,
-                        prompt: `Manakah prinsip utama dalam program "${title}"?`,
-                        optionsJson: JSON.stringify([
-                          "Mengutamakan analisis objektif, regulasi OJK, dan manajemen risiko",
-                          "Mengabaikan prinsip kepatuhan pasar modal",
-                          "Bertransaksi tanpa riset fundamental",
-                          "Menjanjikan imbal hasil pasti tanpa risiko",
-                        ]),
-                        correctIndex: 0,
-                        explanation: "Setiap profesional dan investor pasar modal wajib mengedepankan analisis objektif serta kepatuhan regulasi.",
-                      },
-                    ],
-                  },
-                },
-              },
             },
           ],
-        },
-        quiz: {
-          create: {
-            title: `Ujian Akhir: ${title}`,
-            passingScore: 75,
-            timeLimitMin: 15,
-            questions: {
-              create: [
-                {
-                  order: 1,
-                  prompt: `Apa tujuan utama mempelajari materi dalam kursus "${title}"?`,
-                  optionsJson: JSON.stringify([
-                    "Meningkatkan kompetensi & pengambilan keputusan berbasis analisis di pasar modal",
-                    "Mengabaikan manajemen risiko investasi",
-                    "Bertransaksi tanpa memahami regulasi OJK",
-                    "Mengikuti rumor pasar tanpa riset",
-                  ]),
-                  correctIndex: 0,
-                  explanation:
-                    "Keputusan di pasar modal harus selalu berlandaskan analisis objektif, literasi regulasi, dan manajemen risiko.",
-                },
-              ],
-            },
-          },
         },
       },
     });

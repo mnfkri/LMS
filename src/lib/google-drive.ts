@@ -162,6 +162,42 @@ export async function lockDriveFolderFiles(
 
   try {
     const accessToken = await getServiceAccountAccessToken();
+    const saEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || "Service Account";
+
+    // Verify folder exists and Service Account has Editor permission
+    const folderCheckRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(rootFolderId)}?fields=${encodeURIComponent(
+        "id,name,capabilities(canEdit)"
+      )}&supportsAllDrives=true`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+
+    if (!folderCheckRes.ok) {
+      return {
+        ok: false,
+        lockedCount: 0,
+        alreadyLockedCount: 0,
+        error: `Folder Drive tidak dapat diakses oleh Service Account (${saEmail}). Pastikan folder sudah di-share ke email tersebut sebagai Editor.`,
+      };
+    }
+
+    const folderMeta = (await folderCheckRes.json()) as {
+      id?: string;
+      name?: string;
+      capabilities?: { canEdit?: boolean };
+    };
+
+    if (folderMeta.capabilities && folderMeta.capabilities.canEdit === false) {
+      return {
+        ok: false,
+        lockedCount: 0,
+        alreadyLockedCount: 0,
+        error: `Service Account (${saEmail}) hanya memiliki akses Viewer pada folder "${folderMeta.name || rootFolderId}". Ubah izinnya menjadi Editor di Google Drive agar file dapat dikunci.`,
+      };
+    }
+
     const visitedFolders = new Set<string>();
     const queue: Array<{ id: string; depth: number }> = [{ id: rootFolderId, depth: 0 }];
     let lockedCount = 0;
