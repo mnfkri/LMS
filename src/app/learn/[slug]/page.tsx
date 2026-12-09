@@ -20,11 +20,7 @@ export default async function LearnCoursePage({
         orderBy: { order: "asc" },
         include: {
           lessons: { orderBy: { order: "asc" } },
-          moduleQuiz: {
-            include: {
-              questions: { orderBy: { order: "asc" } },
-            },
-          },
+          moduleQuiz: { select: { id: true, title: true } },
         },
       },
       quiz: { select: { id: true } },
@@ -38,7 +34,6 @@ export default async function LearnCoursePage({
     where: { userId_courseId: { userId: user.id, courseId: course.id } },
   });
 
-  // Strict Paid Gate & Access Expiry check
   if (!enrollment && !isStaff) {
     redirect(`/checkout/${course.slug}`);
   }
@@ -47,11 +42,8 @@ export default async function LearnCoursePage({
   }
 
   const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
-  const allModuleQuizIds = course.modules
-    .map((m) => m.moduleQuiz?.id)
-    .filter(Boolean) as string[];
 
-  const [completedProgress, passedModuleAttempts, certificate] = await Promise.all([
+  const [completedProgress, certificate] = await Promise.all([
     prisma.lessonProgress.findMany({
       where: {
         userId: user.id,
@@ -60,16 +52,6 @@ export default async function LearnCoursePage({
       },
       select: { lessonId: true },
     }),
-    allModuleQuizIds.length > 0
-      ? prisma.moduleQuizAttempt.findMany({
-          where: {
-            userId: user.id,
-            moduleQuizId: { in: allModuleQuizIds },
-            passed: true,
-          },
-          select: { moduleQuizId: true },
-        })
-      : Promise.resolve([]),
     prisma.certificate.findUnique({
       where: { userId_courseId: { userId: user.id, courseId: course.id } },
       select: { id: true },
@@ -77,14 +59,11 @@ export default async function LearnCoursePage({
   ]);
 
   const completedLessonIds = completedProgress.map((p) => p.lessonId);
-  const passedModuleQuizIds = Array.from(
-    new Set(passedModuleAttempts.map((a) => a.moduleQuizId))
-  );
 
   const progression = computeCourseProgression(
     course.modules,
     new Set(completedLessonIds),
-    new Set(passedModuleQuizIds),
+    undefined,
     isStaff
   );
 
@@ -102,37 +81,25 @@ export default async function LearnCoursePage({
       content: l.content,
       videoUrl: l.videoUrl,
       pptUrl: l.pptUrl,
+      excelUrl: l.excelUrl,
+      excelLabel: l.excelLabel,
       attachmentName: l.attachmentName,
     })),
-    moduleQuiz: m.moduleQuiz
-      ? {
-          id: m.moduleQuiz.id,
-          moduleId: m.id,
-          title: m.moduleQuiz.title,
-          passingScore: m.moduleQuiz.passingScore,
-          questions: m.moduleQuiz.questions.map((q) => ({
-            id: q.id,
-            order: q.order,
-            prompt: q.prompt,
-            options: JSON.parse(q.optionsJson) as string[],
-          })),
-        }
-      : null,
   }));
 
   return (
     <LearningPlayer
       courseSlug={course.slug}
       courseTitle={course.title}
+      driveFolderId={course.driveFolderId}
+      requireFinalQuiz={course.requireFinalQuiz}
       modules={playerModules}
       initialCompletedLessonIds={completedLessonIds}
-      initialPassedModuleQuizIds={passedModuleQuizIds}
       initialUnlockedLessonIds={progression.unlockedLessonIds}
-      initialUnlockedModuleQuizIds={progression.unlockedModuleQuizIds}
       initialFinalQuizUnlocked={progression.finalQuizUnlocked}
       initialProgressPct={progression.overallProgressPct}
       hasQuiz={Boolean(course.quiz)}
-      certificateId={certificate?.id ?? null}
+      initialCertificateId={certificate?.id ?? null}
     />
   );
 }

@@ -12,6 +12,7 @@ type EditorCourse = {
   price: number;
   accessDays: number;
   driveFolderId: string | null;
+  requireFinalQuiz: boolean;
   thumbnail: string;
   published: boolean;
   modules: Array<{
@@ -56,6 +57,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
   const [price, setPrice] = useState(course.price);
   const [accessDays, setAccessDays] = useState(course.accessDays);
   const [driveFolderId, setDriveFolderId] = useState(course.driveFolderId || "");
+  const [requireFinalQuiz, setRequireFinalQuiz] = useState(course.requireFinalQuiz);
   const [thumbnail, setThumbnail] = useState(course.thumbnail);
 
   // New module
@@ -71,6 +73,8 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
   const [lesFreePreview, setLesFreePreview] = useState(false);
   const [lesVideo, setLesVideo] = useState("");
   const [lesPpt, setLesPpt] = useState("");
+  const [lesExcel, setLesExcel] = useState("");
+  const [lesExcelLabel, setLesExcelLabel] = useState("Template Excel / Kertas Kerja");
   const [lesContent, setLesContent] = useState("### Ringkasan Materi\nTuliskan poin utama materi ini.");
 
   // New question
@@ -97,6 +101,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
           price: Number(price),
           accessDays: Number(accessDays),
           driveFolderId,
+          requireFinalQuiz,
           thumbnail,
         }),
       });
@@ -151,6 +156,8 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
           isFreePreview: lesFreePreview,
           videoUrl: lesVideo,
           pptUrl: lesPpt,
+          excelUrl: lesExcel,
+          excelLabel: lesExcelLabel,
           content: lesContent,
         }),
       });
@@ -158,6 +165,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
         setLesTitle("");
         setLesVideo("");
         setLesPpt("");
+        setLesExcel("");
         setStatusMsg("Materi baru berhasil ditambahkan.");
         router.refresh();
       } else {
@@ -291,10 +299,20 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
             Peserta yang sudah lunas (PAID / Voucher 100%) otomatis diberi akses Viewer ke folder Drive ini. Pastikan folder sudah di-share ke Service Account sebagai Editor.
           </span>
         </div>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-          <Save size={16} strokeWidth={1.5} />
-          <span>Simpan perubahan</span>
-        </button>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "0.86rem", marginBottom: 16 }}>
+          <input
+            type="checkbox"
+            checked={requireFinalQuiz}
+            onChange={(e) => setRequireFinalQuiz(e.target.checked)}
+          />
+          <span>Wajibkan Ujian Akhir (jika dimatikan, E-Sertifikat langsung terbit saat Video &amp; PPT selesai 100%)</span>
+        </label>
+        <div>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+            <Save size={16} strokeWidth={1.5} />
+            <span>Simpan perubahan</span>
+          </button>
+        </div>
       </form>
 
       {/* 2. Current Modules, Lessons & Questions List */}
@@ -449,6 +467,14 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
             <div className="form-group">
               <label className="form-label">Link slide PPT (Google Slides / PDF)</label>
               <input className="input" placeholder="https://..." value={lesPpt} onChange={(e) => setLesPpt(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Add-On Excel / Google Sheets (Opsional)</label>
+              <input className="input" placeholder="https://docs.google.com/spreadsheets/d/..." value={lesExcel} onChange={(e) => setLesExcel(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Label Add-On Excel</label>
+              <input className="input" placeholder="Template Valuasi DCF.xlsx" value={lesExcelLabel} onChange={(e) => setLesExcelLabel(e.target.value)} />
             </div>
           </div>
 

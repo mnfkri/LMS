@@ -38,6 +38,8 @@ export async function PATCH(
           body.driveFolderId !== undefined
             ? extractDriveFolderId(String(body.driveFolderId || ""))
             : undefined,
+        requireFinalQuiz:
+          typeof body.requireFinalQuiz === "boolean" ? body.requireFinalQuiz : undefined,
         thumbnail: body.thumbnail ? String(body.thumbnail).trim() : undefined,
         published: typeof body.published === "boolean" ? body.published : undefined,
       },

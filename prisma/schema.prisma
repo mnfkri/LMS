@@ -54,6 +54,7 @@ model Course {
   pricingTiersJson String?
   accessDays       Int           @default(365)
   driveFolderId    String?
+  requireFinalQuiz Boolean       @default(false)
   thumbnail        String
   published        Boolean       @default(true)
   instructorId     String
@@ -128,6 +129,8 @@ model Lesson {
   content        String
   videoUrl       String?
   pptUrl         String?
+  excelUrl       String?
+  excelLabel     String?
   attachmentName String?
   progress       LessonProgress[]
 }

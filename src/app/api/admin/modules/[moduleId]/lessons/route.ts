@@ -34,6 +34,8 @@ export async function POST(
     const isFreePreview = Boolean(body.isFreePreview);
     const videoUrl = body.videoUrl ? String(body.videoUrl).trim() : null;
     const pptUrl = body.pptUrl ? String(body.pptUrl).trim() : null;
+    const excelUrl = body.excelUrl ? String(body.excelUrl).trim() : null;
+    const excelLabel = body.excelLabel ? String(body.excelLabel).trim() : null;
     const attachmentName = body.attachmentName ? String(body.attachmentName).trim() : null;
     const content = String(body.content || "### Ringkasan Materi\nMateri pembelajaran.").trim();
 
@@ -54,6 +56,8 @@ export async function POST(
         isFreePreview,
         videoUrl,
         pptUrl,
+        excelUrl,
+        excelLabel,
         attachmentName,
         content,
       },

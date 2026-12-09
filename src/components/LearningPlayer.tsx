@@ -9,15 +9,14 @@ import {
   PlayCircle,
   FileText,
   Presentation,
+  FileSpreadsheet,
   Award,
-  ArrowRight,
   ArrowLeft,
-  Download,
   Clock,
-  XCircle,
-  RotateCcw,
+  ExternalLink,
+  HardDrive,
 } from "lucide-react";
-import { toVideoEmbedUrl, toPptEmbedUrl } from "@/lib/embeds";
+import { toVideoEmbedUrl, toPptEmbedUrl, toExcelEmbedUrl } from "@/lib/embeds";
 
 export type PlayerLesson = {
   id: string;
@@ -29,20 +28,9 @@ export type PlayerLesson = {
   content: string;
   videoUrl: string | null;
   pptUrl: string | null;
+  excelUrl: string | null;
+  excelLabel: string | null;
   attachmentName: string | null;
-};
-
-export type PlayerModuleQuiz = {
-  id: string;
-  moduleId: string;
-  title: string;
-  passingScore: number;
-  questions: Array<{
-    id: string;
-    order: number;
-    prompt: string;
-    options: string[];
-  }>;
 };
 
 export type PlayerModule = {
@@ -50,12 +38,7 @@ export type PlayerModule = {
   title: string;
   order: number;
   lessons: PlayerLesson[];
-  moduleQuiz: PlayerModuleQuiz | null;
 };
-
-type ActiveItem =
-  | { kind: "LESSON"; id: string }
-  | { kind: "MODULE_QUIZ"; id: string; moduleId: string };
 
 function renderInlineBold(text: string) {
   const parts = text.split(/(\*\*.*?\*\*)/g);
@@ -184,93 +167,73 @@ function renderFormattedContent(raw: string) {
   return elements;
 }
 
+type MediaTab = "video" | "ppt" | "excel" | "notes";
+
 export function LearningPlayer({
   courseSlug,
   courseTitle,
+  driveFolderId,
+  requireFinalQuiz,
   modules,
   initialCompletedLessonIds,
-  initialPassedModuleQuizIds,
   initialUnlockedLessonIds,
-  initialUnlockedModuleQuizIds,
   initialFinalQuizUnlocked,
   initialProgressPct,
   hasQuiz,
-  certificateId,
+  initialCertificateId,
 }: {
   courseSlug: string;
   courseTitle: string;
+  driveFolderId: string | null;
+  requireFinalQuiz: boolean;
   modules: PlayerModule[];
   initialCompletedLessonIds: string[];
-  initialPassedModuleQuizIds: string[];
   initialUnlockedLessonIds: string[];
-  initialUnlockedModuleQuizIds: string[];
   initialFinalQuizUnlocked: boolean;
   initialProgressPct: number;
   hasQuiz: boolean;
-  certificateId: string | null;
+  initialCertificateId: string | null;
 }) {
-  const orderedItems = useMemo<ActiveItem[]>(() => {
-    const list: ActiveItem[] = [];
-    for (const m of modules) {
-      for (const l of m.lessons) {
-        list.push({ kind: "LESSON", id: l.id });
-      }
-      if (m.moduleQuiz) {
-        list.push({ kind: "MODULE_QUIZ", id: m.moduleQuiz.id, moduleId: m.id });
-      }
-    }
-    return list;
-  }, [modules]);
-
-  const lessonMap = useMemo(() => {
-    const map = new Map<string, PlayerLesson>();
-    for (const m of modules) for (const l of m.lessons) map.set(l.id, l);
-    return map;
-  }, [modules]);
-
-  const moduleQuizMap = useMemo(() => {
-    const map = new Map<string, PlayerModuleQuiz>();
-    for (const m of modules) if (m.moduleQuiz) map.set(m.moduleQuiz.id, m.moduleQuiz);
-    return map;
-  }, [modules]);
+  const flatLessons = useMemo(
+    () => modules.flatMap((m) => m.lessons),
+    [modules]
+  );
 
   const [completedLessons, setCompletedLessons] = useState<string[]>(initialCompletedLessonIds);
-  const [passedModuleQuizzes, setPassedModuleQuizzes] = useState<string[]>(initialPassedModuleQuizIds);
   const [unlockedLessons, setUnlockedLessons] = useState<string[]>(initialUnlockedLessonIds);
-  const [unlockedModuleQuizzes, setUnlockedModuleQuizzes] = useState<string[]>(initialUnlockedModuleQuizIds);
   const [finalQuizUnlocked, setFinalQuizUnlocked] = useState<boolean>(initialFinalQuizUnlocked);
   const [progressPct, setProgressPct] = useState<number>(initialProgressPct);
+  const [certificateId, setCertificateId] = useState<string | null>(initialCertificateId);
 
-  // Pick first unlocked incomplete item
-  const defaultActive = useMemo<ActiveItem>(() => {
-    for (const item of orderedItems) {
-      if (item.kind === "LESSON") {
-        if (initialUnlockedLessonIds.includes(item.id) && !initialCompletedLessonIds.includes(item.id)) {
-          return item;
-        }
-      } else {
-        if (initialUnlockedModuleQuizIds.includes(item.id) && !initialPassedModuleQuizIds.includes(item.id)) {
-          return item;
-        }
-      }
-    }
-    return orderedItems[0] || { kind: "LESSON", id: "" };
-  }, [
-    orderedItems,
-    initialUnlockedLessonIds,
-    initialCompletedLessonIds,
-    initialUnlockedModuleQuizIds,
-    initialPassedModuleQuizIds,
-  ]);
+  const defaultLesson =
+    flatLessons.find(
+      (l) => initialUnlockedLessonIds.includes(l.id) && !initialCompletedLessonIds.includes(l.id)
+    ) || flatLessons[0];
 
-  const [active, setActive] = useState<ActiveItem>(defaultActive);
+  const [activeId, setActiveId] = useState<string>(defaultLesson?.id || "");
+  const [mediaTab, setMediaTab] = useState<MediaTab>("video");
   const [saving, setSaving] = useState(false);
   const [lockToast, setLockToast] = useState("");
 
-  // Minimum watch/dwell timer for current incomplete lesson
-  const activeLesson = active.kind === "LESSON" ? lessonMap.get(active.id) || null : null;
-  const activeModuleQuiz = active.kind === "MODULE_QUIZ" ? moduleQuizMap.get(active.id) || null : null;
+  const activeIndex = flatLessons.findIndex((l) => l.id === activeId);
+  const activeLesson = flatLessons[activeIndex] || flatLessons[0] || null;
   const isCurrentLessonDone = activeLesson ? completedLessons.includes(activeLesson.id) : false;
+
+  const videoEmbed = activeLesson ? toVideoEmbedUrl(activeLesson.videoUrl) : null;
+  const pptEmbed =
+    activeLesson && activeLesson.pptUrl && !activeLesson.pptUrl.includes("1E-6Y8Z-sample")
+      ? toPptEmbedUrl(activeLesson.pptUrl)
+      : null;
+  const excelEmbed = activeLesson ? toExcelEmbedUrl(activeLesson.excelUrl) : null;
+
+  // Pick best default media tab when switching lessons
+  useEffect(() => {
+    if (!activeLesson) return;
+    if (videoEmbed) setMediaTab("video");
+    else if (pptEmbed) setMediaTab("ppt");
+    else if (excelEmbed) setMediaTab("excel");
+    else setMediaTab("notes");
+  }, [activeLesson?.id, Boolean(videoEmbed), Boolean(pptEmbed), Boolean(excelEmbed)]);
 
   const [remainingSec, setRemainingSec] = useState<number>(0);
 
@@ -280,7 +243,6 @@ export function LearningPlayer({
       return;
     }
 
-    // Record server-side startedAt timestamp for anti-bypass timer validation
     fetch("/api/progress/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -304,28 +266,6 @@ export function LearningPlayer({
     return () => clearInterval(timer);
   }, [activeLesson?.id, isCurrentLessonDone]);
 
-  // Mini-Quiz state
-  const [mqAnswers, setMqAnswers] = useState<number[]>([]);
-  const [mqResult, setMqResult] = useState<{
-    score: number;
-    passed: boolean;
-    passingScore: number;
-    details: Array<{ correctIndex: number; isCorrect: boolean; explanation: string }>;
-  } | null>(null);
-  const [mqError, setMqError] = useState("");
-
-  useEffect(() => {
-    if (activeModuleQuiz) {
-      setMqAnswers(Array(activeModuleQuiz.questions.length).fill(-1));
-      setMqResult(null);
-      setMqError("");
-    }
-  }, [activeModuleQuiz?.id]);
-
-  const activeIndex = orderedItems.findIndex(
-    (item) => item.kind === active.kind && item.id === active.id
-  );
-
   async function markCompleteAndContinue() {
     if (!activeLesson) return;
     setSaving(true);
@@ -345,58 +285,17 @@ export function LearningPlayer({
         prev.includes(activeLesson.id) ? prev : [...prev, activeLesson.id]
       );
       if (Array.isArray(data.unlockedLessonIds)) setUnlockedLessons(data.unlockedLessonIds);
-      if (Array.isArray(data.unlockedModuleQuizIds)) setUnlockedModuleQuizzes(data.unlockedModuleQuizIds);
       if (typeof data.finalQuizUnlocked === "boolean") setFinalQuizUnlocked(data.finalQuizUnlocked);
       if (typeof data.progressPct === "number") setProgressPct(data.progressPct);
+      if (data.certificateId) setCertificateId(data.certificateId);
 
-      if (activeIndex >= 0 && activeIndex < orderedItems.length - 1) {
-        setActive(orderedItems[activeIndex + 1]);
+      if (activeIndex >= 0 && activeIndex < flatLessons.length - 1) {
+        setActiveId(flatLessons[activeIndex + 1].id);
       }
     } finally {
       setSaving(false);
     }
   }
-
-  async function submitModuleQuiz(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeModuleQuiz) return;
-    if (mqAnswers.some((a) => a < 0)) {
-      setMqError("Harap jawab seluruh pertanyaan Mini-Quiz terlebih dahulu.");
-      return;
-    }
-    setMqError("");
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/module-quiz/${activeModuleQuiz.moduleId}/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: mqAnswers }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setMqError(data.error || "Gagal memproses Mini-Quiz.");
-        return;
-      }
-      setMqResult(data);
-      if (data.passed) {
-        setPassedModuleQuizzes((prev) =>
-          prev.includes(activeModuleQuiz.id) ? prev : [...prev, activeModuleQuiz.id]
-        );
-      }
-      if (Array.isArray(data.unlockedLessonIds)) setUnlockedLessons(data.unlockedLessonIds);
-      if (Array.isArray(data.unlockedModuleQuizIds)) setUnlockedModuleQuizzes(data.unlockedModuleQuizIds);
-      if (typeof data.finalQuizUnlocked === "boolean") setFinalQuizUnlocked(data.finalQuizUnlocked);
-      if (typeof data.progressPct === "number") setProgressPct(data.progressPct);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const videoEmbed = activeLesson ? toVideoEmbedUrl(activeLesson.videoUrl) : null;
-  const pptEmbed =
-    activeLesson && activeLesson.pptUrl && !activeLesson.pptUrl.includes("1E-6Y8Z-sample")
-      ? toPptEmbedUrl(activeLesson.pptUrl)
-      : null;
 
   return (
     <div className="player-shell">
@@ -406,31 +305,49 @@ export function LearningPlayer({
           className="btn btn-ghost btn-sm"
           style={{ paddingLeft: 0, marginBottom: 12 }}
         >
-          <ArrowLeft size={15} />
-          <span>Detail Program</span>
+          <ArrowLeft size={16} strokeWidth={1.5} />
+          <span>Detail program</span>
         </Link>
 
-        <h2 style={{ fontSize: "1rem", fontWeight: 700, marginBottom: 12 }}>
+        <h2 style={{ fontSize: "1rem", fontWeight: 600, marginBottom: 12 }}>
           {courseTitle}
         </h2>
 
-        <div style={{ marginBottom: 20 }}>
+        <div style={{ marginBottom: 16 }}>
           <div
             style={{
               display: "flex",
               justifyContent: "space-between",
-              fontSize: "0.78rem",
+              fontSize: "0.8rem",
               color: "var(--ink-secondary)",
               marginBottom: 6,
             }}
           >
-            <span>Progres Berurutan</span>
-            <strong style={{ fontFamily: "var(--font-mono)" }}>{progressPct}%</strong>
+            <span>Progres Video &amp; PPT</span>
+            <strong className="tabular" style={{ fontFamily: "var(--font-mono)" }}>
+              {progressPct}%
+            </strong>
           </div>
           <div className="progress-track">
             <div className="progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
         </div>
+
+        {driveFolderId && (
+          <a
+            href={`https://drive.google.com/drive/folders/${driveFolderId}`}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-secondary btn-sm"
+            style={{ width: "100%", marginBottom: 20, justifyContent: "space-between" }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <HardDrive size={15} strokeWidth={1.5} />
+              <span>Folder Drive Materi</span>
+            </span>
+            <ExternalLink size={14} strokeWidth={1.5} />
+          </a>
+        )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {modules.map((mod) => (
@@ -449,7 +366,7 @@ export function LearningPlayer({
                 {mod.lessons.map((lesson) => {
                   const done = completedLessons.includes(lesson.id);
                   const unlocked = unlockedLessons.includes(lesson.id);
-                  const isActive = active.kind === "LESSON" && active.id === lesson.id;
+                  const isActive = lesson.id === activeLesson?.id;
 
                   return (
                     <button
@@ -463,89 +380,69 @@ export function LearningPlayer({
                           return;
                         }
                         setLockToast("");
-                        setActive({ kind: "LESSON", id: lesson.id });
+                        setActiveId(lesson.id);
                       }}
                       className={`lesson-nav-btn ${isActive ? "active" : ""}`}
-                      style={{ opacity: unlocked ? 1 : 0.55, cursor: unlocked ? "pointer" : "not-allowed" }}
+                      style={{
+                        opacity: unlocked ? 1 : 0.55,
+                        cursor: unlocked ? "pointer" : "not-allowed",
+                      }}
                     >
                       {done ? (
-                        <CheckCircle2 size={16} color="var(--brand-emerald)" style={{ flexShrink: 0, marginTop: 2 }} />
+                        <CheckCircle2 size={16} strokeWidth={1.5} color="var(--brand-emerald)" style={{ flexShrink: 0, marginTop: 2 }} />
                       ) : unlocked ? (
-                        <Circle size={16} color="var(--brand-navy)" style={{ flexShrink: 0, marginTop: 2 }} />
+                        <Circle size={16} strokeWidth={1.5} color="var(--brand-navy)" style={{ flexShrink: 0, marginTop: 2 }} />
                       ) : (
-                        <Lock size={15} color="var(--ink-muted)" style={{ flexShrink: 0, marginTop: 2 }} />
+                        <Lock size={15} strokeWidth={1.5} color="var(--ink-muted)" style={{ flexShrink: 0, marginTop: 2 }} />
                       )}
                       <span style={{ flex: 1 }}>
                         <span style={{ display: "block" }}>{lesson.title}</span>
-                        <span style={{ fontSize: "0.73rem", color: "var(--ink-muted)" }}>
-                          {lesson.type} · {lesson.durationMin} mnt {!unlocked ? "· Terkunci" : ""}
+                        <span style={{ fontSize: "0.74rem", color: "var(--ink-muted)" }}>
+                          {lesson.durationMin} mnt
+                          {lesson.excelUrl ? " · +Excel" : ""}
+                          {!unlocked ? " · Terkunci" : ""}
                         </span>
                       </span>
                     </button>
                   );
                 })}
-
-                {mod.moduleQuiz && (
-                  (() => {
-                    const mq = mod.moduleQuiz;
-                    const passed = passedModuleQuizzes.includes(mq.id);
-                    const unlocked = unlockedModuleQuizzes.includes(mq.id);
-                    const isActive = active.kind === "MODULE_QUIZ" && active.id === mq.id;
-                    return (
-                      <button
-                        type="button"
-                        id={`mq-nav-${mq.id}`}
-                        disabled={!unlocked}
-                        onClick={() => {
-                          if (!unlocked) return;
-                          setLockToast("");
-                          setActive({ kind: "MODULE_QUIZ", id: mq.id, moduleId: mod.id });
-                        }}
-                        className={`lesson-nav-btn ${isActive ? "active" : ""}`}
-                        style={{ opacity: unlocked ? 1 : 0.55, cursor: unlocked ? "pointer" : "not-allowed" }}
-                      >
-                        {passed ? (
-                          <CheckCircle2 size={16} color="var(--brand-emerald)" style={{ flexShrink: 0, marginTop: 2 }} />
-                        ) : unlocked ? (
-                          <Award size={16} color="var(--brand-gold)" style={{ flexShrink: 0, marginTop: 2 }} />
-                        ) : (
-                          <Lock size={15} color="var(--ink-muted)" style={{ flexShrink: 0, marginTop: 2 }} />
-                        )}
-                        <span style={{ flex: 1 }}>
-                          <span style={{ display: "block", fontWeight: 600 }}>{mq.title}</span>
-                          <span style={{ fontSize: "0.73rem", color: "var(--ink-muted)" }}>
-                            Mini-Quiz · Lulus ≥ {mq.passingScore}% {!unlocked ? "· Terkunci" : ""}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })()
-                )}
               </div>
             </div>
           ))}
         </div>
 
-        {hasQuiz && (
-          <div
-            style={{
-              marginTop: 24,
-              paddingTop: 18,
-              borderTop: "1px solid var(--border-subtle)",
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-            }}
-          >
-            {finalQuizUnlocked ? (
+        <div
+          style={{
+            marginTop: 24,
+            paddingTop: 16,
+            borderTop: "1px solid var(--border-subtle)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          {certificateId && (
+            <Link
+              href={`/certificates/${certificateId}`}
+              id="btn-view-certificate"
+              className="btn btn-primary"
+              style={{ width: "100%" }}
+            >
+              <Award size={16} strokeWidth={1.5} />
+              <span>Lihat E-Sertifikat Saya</span>
+            </Link>
+          )}
+
+          {hasQuiz && requireFinalQuiz && (
+            finalQuizUnlocked ? (
               <Link
                 href={`/learn/${courseSlug}/quiz`}
                 id="btn-go-to-quiz"
-                className="btn btn-primary"
+                className="btn btn-secondary"
                 style={{ width: "100%" }}
               >
-                <Award size={16} />
-                <span>Kerjakan Ujian Akhir</span>
+                <Award size={16} strokeWidth={1.5} />
+                <span>Kerjakan ujian akhir</span>
               </Link>
             ) : (
               <button
@@ -554,168 +451,200 @@ export function LearningPlayer({
                 id="btn-quiz-locked"
                 className="btn btn-secondary"
                 style={{ width: "100%", opacity: 0.65 }}
-                title="Selesaikan 100% materi & Mini-Quiz modul untuk membuka Ujian Akhir"
               >
-                <Lock size={15} />
-                <span>Ujian Akhir (Terkunci)</span>
+                <Lock size={15} strokeWidth={1.5} />
+                <span>Ujian akhir (Terkunci)</span>
               </button>
-            )}
-            {certificateId && (
-              <Link
-                href={`/certificates/${certificateId}`}
-                id="btn-view-certificate"
-                className="btn btn-emerald"
-                style={{ width: "100%" }}
-              >
-                <span>Lihat E-Sertifikat Saya</span>
-              </Link>
-            )}
-          </div>
-        )}
+            )
+          )}
+        </div>
       </aside>
 
       <div className="player-main">
         {lockToast && <div className="alert-error">{lockToast}</div>}
 
-        {/* LESSON STAGE */}
-        {activeLesson && (
+        {activeLesson ? (
           <>
-            <div className="course-tags" style={{ marginBottom: 12 }}>
-              <span className="badge badge-navy">
-                {activeLesson.type === "VIDEO" ? (
-                  <PlayCircle size={12} />
-                ) : activeLesson.type === "PPT" ? (
-                  <Presentation size={12} />
-                ) : (
-                  <FileText size={12} />
-                )}
-                {activeLesson.type}
-              </span>
-              <span className="badge badge-neutral">
-                Estimasi {activeLesson.durationMin} menit
-              </span>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
+              <div>
+                <div style={{ fontSize: "0.8rem", color: "var(--ink-muted)", marginBottom: 4 }}>
+                  Materi {activeIndex + 1} dari {flatLessons.length} · Estimasi {activeLesson.durationMin} menit
+                </div>
+                <h1 style={{ fontFamily: "var(--font-serif)", fontSize: "1.75rem", fontWeight: 500, lineHeight: 1.2 }}>
+                  {activeLesson.title}
+                </h1>
+              </div>
+
               {isCurrentLessonDone && (
-                <span className="badge badge-emerald">
-                  <CheckCircle2 size={12} /> Selesai Dipelajari
-                </span>
+                <span className="badge badge-emerald">Selesai dipelajari</span>
               )}
             </div>
 
-            <h1
-              style={{
-                fontFamily: "var(--font-serif)",
-                fontSize: "1.9rem",
-                lineHeight: 1.25,
-                marginBottom: 20,
-              }}
-            >
-              {activeLesson.title}
-            </h1>
-
-            {/* Video Player Embed */}
-            {videoEmbed && (
-              <div
-                style={{
-                  position: "relative",
-                  width: "100%",
-                  aspectRatio: "16 / 9",
-                  borderRadius: "var(--radius-md)",
-                  overflow: "hidden",
-                  background: "#0B1220",
-                  marginBottom: 22,
-                  boxShadow: "var(--shadow-sm)",
-                }}
+            {/* Video / PPT / Excel Add-On / Notes Switcher Tabs */}
+            <div className="workspace-tabs" role="tablist" style={{ marginBottom: 20 }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mediaTab === "video"}
+                className={`workspace-tab ${mediaTab === "video" ? "active" : ""}`}
+                onClick={() => setMediaTab("video")}
               >
-                <iframe
-                  src={videoEmbed}
-                  title={activeLesson.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  style={{ width: "100%", height: "100%", border: 0 }}
-                />
-              </div>
-            )}
+                <PlayCircle size={16} strokeWidth={1.5} />
+                <span>Video</span>
+              </button>
 
-            {/* Embedded PPT / Google Slides Viewer */}
-            {pptEmbed && (
-              <div
-                className="surface-card"
-                style={{ padding: 0, overflow: "hidden", marginBottom: 22 }}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mediaTab === "ppt"}
+                className={`workspace-tab ${mediaTab === "ppt" ? "active" : ""}`}
+                onClick={() => setMediaTab("ppt")}
               >
-                <div
-                  style={{
-                    padding: "12px 18px",
-                    background: "var(--bg-canvas)",
-                    borderBottom: "1px solid var(--border-subtle)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    fontSize: "0.86rem",
-                    fontWeight: 700,
-                  }}
-                >
-                  <Presentation size={16} color="var(--brand-gold)" />
-                  <span>Materi Presentasi (Slide PPT)</span>
-                </div>
-                <iframe
-                  src={pptEmbed}
-                  title={`Slide ${activeLesson.title}`}
-                  style={{ width: "100%", aspectRatio: "16 / 9", border: 0, display: "block" }}
-                  allowFullScreen
-                />
-              </div>
-            )}
+                <Presentation size={16} strokeWidth={1.5} />
+                <span>Slide PPT</span>
+              </button>
 
-            {/* Downloadable Slide / Handout Attachment */}
-            {activeLesson.attachmentName && (
-              <div
-                className="surface-card"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 16,
-                  padding: "14px 18px",
-                  marginBottom: 22,
-                  background: "var(--bg-canvas)",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <Presentation size={20} color="var(--brand-gold)" />
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
-                      {activeLesson.attachmentName}
-                    </div>
-                    <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
-                      Handout Slide PPT &amp; ringkasan referensi peserta
-                    </div>
-                  </div>
-                </div>
+              {activeLesson.excelUrl && (
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    const blob = new Blob([activeLesson.content], {
-                      type: "text/plain;charset=utf-8",
-                    });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = `${activeLesson.attachmentName}.txt`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
+                  role="tab"
+                  aria-selected={mediaTab === "excel"}
+                  className={`workspace-tab ${mediaTab === "excel" ? "active" : ""}`}
+                  onClick={() => setMediaTab("excel")}
                 >
-                  <Download size={14} />
-                  <span>Unduh Ringkasan</span>
+                  <FileSpreadsheet size={16} strokeWidth={1.5} />
+                  <span>{activeLesson.excelLabel || "Add-On Excel"}</span>
                 </button>
+              )}
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mediaTab === "notes"}
+                className={`workspace-tab ${mediaTab === "notes" ? "active" : ""}`}
+                onClick={() => setMediaTab("notes")}
+              >
+                <FileText size={16} strokeWidth={1.5} />
+                <span>Ringkasan</span>
+              </button>
+            </div>
+
+            {/* STAGE 1: VIDEO */}
+            {mediaTab === "video" && (
+              <div style={{ marginBottom: 24 }}>
+                {videoEmbed ? (
+                  <div
+                    style={{
+                      position: "relative",
+                      width: "100%",
+                      aspectRatio: "16 / 9",
+                      borderRadius: "var(--radius-md)",
+                      overflow: "hidden",
+                      background: "#0B1220",
+                      boxShadow: "var(--shadow-sm)",
+                    }}
+                  >
+                    <iframe
+                      src={videoEmbed}
+                      title={activeLesson.title}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      style={{ width: "100%", height: "100%", border: 0 }}
+                    />
+                  </div>
+                ) : (
+                  <div className="surface-card" style={{ textAlign: "center", padding: "40px 24px" }}>
+                    <p style={{ fontWeight: 500, marginBottom: 6 }}>Video belum ditambahkan pada materi ini</p>
+                    <p style={{ fontSize: "0.86rem", color: "var(--ink-muted)" }}>
+                      Silakan buka tab Slide PPT atau Ringkasan, atau tempel link Video di Editor Kurikulum.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
-            <div className="surface-card" style={{ padding: "28px 32px", marginBottom: 28 }}>
-              <div className="lesson-prose">{renderFormattedContent(activeLesson.content)}</div>
-            </div>
+            {/* STAGE 2: SLIDE PPT */}
+            {mediaTab === "ppt" && (
+              <div style={{ marginBottom: 24 }}>
+                {pptEmbed ? (
+                  <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
+                    <iframe
+                      src={pptEmbed}
+                      title={`Slide ${activeLesson.title}`}
+                      style={{ width: "100%", aspectRatio: "16 / 9", border: 0, display: "block" }}
+                      allowFullScreen
+                    />
+                  </div>
+                ) : (
+                  <div className="surface-card" style={{ textAlign: "center", padding: "40px 24px" }}>
+                    <p style={{ fontWeight: 500, marginBottom: 6 }}>Slide PPT belum ditautkan pada materi ini</p>
+                    <p style={{ fontSize: "0.86rem", color: "var(--ink-muted)" }}>
+                      {driveFolderId
+                        ? "Anda dapat membuka kumpulan slide PPT langsung melalui tombol Folder Drive Materi di sidebar kiri."
+                        : "Admin dapat menambahkan link Google Slides / PDF PPT melalui Editor Kurikulum."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
+            {/* STAGE 3: EXCEL / TOOLKIT ADD-ON */}
+            {mediaTab === "excel" && activeLesson.excelUrl && (
+              <div style={{ marginBottom: 24 }}>
+                <div
+                  className="surface-card"
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    padding: "14px 18px",
+                    marginBottom: 16,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <FileSpreadsheet size={18} strokeWidth={1.5} color="var(--brand-emerald)" />
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: "0.92rem" }}>
+                        {activeLesson.excelLabel || "Toolkit Excel / Kertas Kerja"}
+                      </div>
+                      <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
+                        Add-On pelengkap praktik analisis &amp; simulasi pasar modal
+                      </div>
+                    </div>
+                  </div>
+                  <a
+                    href={activeLesson.excelUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-primary btn-sm"
+                  >
+                    <span>Buka / Salin File Excel</span>
+                    <ExternalLink size={14} strokeWidth={1.5} />
+                  </a>
+                </div>
+
+                {excelEmbed && (
+                  <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
+                    <iframe
+                      src={excelEmbed}
+                      title={activeLesson.excelLabel || "Excel Add-On"}
+                      style={{ width: "100%", height: 500, border: 0, display: "block" }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* STAGE 4: RINGKASAN MATERI */}
+            {mediaTab === "notes" && (
+              <div className="surface-card" style={{ padding: "24px 28px", marginBottom: 24 }}>
+                <div className="lesson-prose">{renderFormattedContent(activeLesson.content)}</div>
+              </div>
+            )}
+
+            {/* Bottom Sequential Controls */}
             <div
               style={{
                 display: "flex",
@@ -723,21 +652,24 @@ export function LearningPlayer({
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 12,
+                paddingTop: 16,
+                borderTop: "1px solid var(--border-subtle)",
               }}
             >
               <button
                 type="button"
                 className="btn btn-secondary"
                 disabled={activeIndex <= 0}
-                onClick={() => setActive(orderedItems[activeIndex - 1])}
+                onClick={() => setActiveId(flatLessons[activeIndex - 1].id)}
               >
-                <ArrowLeft size={16} />
-                <span>Sebelumnya</span>
+                <ArrowLeft size={16} strokeWidth={1.5} />
+                <span>Materi sebelumnya</span>
               </button>
 
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 {!isCurrentLessonDone && remainingSec > 0 && (
                   <span
+                    className="tabular"
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -747,185 +679,33 @@ export function LearningPlayer({
                       fontFamily: "var(--font-mono)",
                     }}
                   >
-                    <Clock size={14} /> Simak materi ({remainingSec} dtk)
+                    <Clock size={14} strokeWidth={1.5} /> Simak ({remainingSec} dtk)
                   </span>
                 )}
 
                 <button
                   type="button"
                   id="btn-complete-lesson"
-                  className="btn btn-emerald"
+                  className="btn btn-primary"
                   disabled={saving || (!isCurrentLessonDone && remainingSec > 0)}
                   onClick={markCompleteAndContinue}
                 >
-                  <CheckCircle2 size={16} />
+                  <CheckCircle2 size={16} strokeWidth={1.5} />
                   <span>
                     {saving
                       ? "Menyimpan..."
                       : !isCurrentLessonDone && remainingSec > 0
                         ? `Tunggu ${remainingSec} detik...`
-                        : activeIndex < orderedItems.length - 1
-                          ? "Tandai Selesai & Lanjut"
-                          : "Tandai Materi Selesai"}
+                        : activeIndex < flatLessons.length - 1
+                          ? "Tandai selesai & lanjut"
+                          : "Selesaikan pelatihan"}
                   </span>
                 </button>
               </div>
             </div>
           </>
-        )}
-
-        {/* INLINE MODULE MINI-QUIZ STAGE */}
-        {activeModuleQuiz && (
-          <div>
-            <div className="course-tags" style={{ marginBottom: 10 }}>
-              <span className="badge badge-gold">Mini-Quiz Gerbang Modul</span>
-              <span className="badge badge-navy">Syarat Lulus ≥ {activeModuleQuiz.passingScore}%</span>
-            </div>
-            <h1 style={{ fontFamily: "var(--font-serif)", fontSize: "1.85rem", marginBottom: 8 }}>
-              {activeModuleQuiz.title}
-            </h1>
-            <p style={{ color: "var(--ink-secondary)", fontSize: "0.92rem", marginBottom: 22 }}>
-              Lulus Mini-Quiz ini untuk membuka akses ke modul berikutnya (atau Ujian Akhir).
-            </p>
-
-            {mqError && <div className="alert-error">{mqError}</div>}
-
-            {mqResult && (
-              <div
-                className="surface-card"
-                style={{
-                  marginBottom: 20,
-                  borderColor: mqResult.passed ? "var(--brand-emerald)" : "var(--danger)",
-                  background: mqResult.passed ? "var(--brand-emerald-soft)" : "var(--danger-soft)",
-                }}
-              >
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    {mqResult.passed ? (
-                      <CheckCircle2 size={22} color="var(--brand-emerald)" />
-                    ) : (
-                      <XCircle size={22} color="var(--danger)" />
-                    )}
-                    <div>
-                      <strong style={{ fontSize: "1.05rem" }}>
-                        {mqResult.passed ? "Lulus Mini-Quiz! Tahap Berikutnya Terbuka." : "Belum Lulus Mini-Quiz"}
-                      </strong>
-                      <div style={{ fontSize: "0.86rem" }}>
-                        Skor Anda: <strong style={{ fontFamily: "var(--font-mono)" }}>{mqResult.score}%</strong> (Minimal {mqResult.passingScore}%)
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    {mqResult.passed && activeIndex < orderedItems.length - 1 && (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => setActive(orderedItems[activeIndex + 1])}
-                      >
-                        <span>Lanjut ke Modul Berikutnya</span>
-                        <ArrowRight size={15} />
-                      </button>
-                    )}
-                    {mqResult.passed && finalQuizUnlocked && (
-                      <Link href={`/learn/${courseSlug}/quiz`} className="btn btn-primary btn-sm">
-                        <span>Buka Ujian Akhir</span>
-                        <ArrowRight size={15} />
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        setMqAnswers(Array(activeModuleQuiz.questions.length).fill(-1));
-                        setMqResult(null);
-                      }}
-                    >
-                      <RotateCcw size={14} /> Ulangi
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <form onSubmit={submitModuleQuiz}>
-              {activeModuleQuiz.questions.map((q, qIdx) => {
-                const detail = mqResult?.details[qIdx];
-                return (
-                  <div key={q.id} className="quiz-question-card">
-                    <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--ink-muted)", marginBottom: 4 }}>
-                      SOAL {qIdx + 1} DARI {activeModuleQuiz.questions.length}
-                    </div>
-                    <div style={{ fontWeight: 600, marginBottom: 10 }}>{q.prompt}</div>
-                    {q.options.map((opt, optIdx) => {
-                      const selected = mqAnswers[qIdx] === optIdx;
-                      let stateClass = selected ? "selected" : "";
-                      if (detail) {
-                        if (optIdx === detail.correctIndex) stateClass = "correct";
-                        else if (selected && !detail.isCorrect) stateClass = "incorrect";
-                      }
-                      return (
-                        <button
-                          key={optIdx}
-                          type="button"
-                          disabled={Boolean(mqResult)}
-                          className={`quiz-option ${stateClass}`}
-                          onClick={() => {
-                            const next = [...mqAnswers];
-                            next[qIdx] = optIdx;
-                            setMqAnswers(next);
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: 22,
-                              height: 22,
-                              borderRadius: 999,
-                              border: "1px solid var(--border-strong)",
-                              display: "grid",
-                              placeItems: "center",
-                              fontSize: "0.75rem",
-                              fontFamily: "var(--font-mono)",
-                              background: selected ? "var(--brand-navy)" : "#fff",
-                              color: selected ? "#fff" : "var(--ink-secondary)",
-                            }}
-                          >
-                            {String.fromCharCode(65 + optIdx)}
-                          </span>
-                          <span>{opt}</span>
-                        </button>
-                      );
-                    })}
-                    {detail && (
-                      <div
-                        style={{
-                          marginTop: 12,
-                          padding: "10px 14px",
-                          background: "var(--bg-canvas)",
-                          borderRadius: "var(--radius-sm)",
-                          fontSize: "0.84rem",
-                          color: "var(--ink-secondary)",
-                        }}
-                      >
-                        <strong>Pembahasan: </strong>
-                        {detail.explanation}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {!mqResult && (
-                <button
-                  type="submit"
-                  id="btn-submit-module-quiz"
-                  className="btn btn-primary btn-lg"
-                  disabled={saving}
-                >
-                  <span>{saving ? "Menilai..." : "Kirim Jawaban Mini-Quiz"}</span>
-                </button>
-              )}
-            </form>
-          </div>
+        ) : (
+          <p>Belum ada materi pada pelatihan ini.</p>
         )}
       </div>
     </div>

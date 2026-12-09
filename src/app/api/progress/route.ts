@@ -79,36 +79,24 @@ export async function POST(req: Request) {
     }
 
     const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
-    const allModuleQuizIds = course.modules
-      .map((m) => m.moduleQuiz?.id)
-      .filter(Boolean) as string[];
 
-    const [existingProgress, passedModuleAttempts] = await Promise.all([
-      prisma.lessonProgress.findMany({
-        where: { userId: user.id, lessonId: { in: allLessonIds }, completed: true },
-        select: { lessonId: true },
-      }),
-      allModuleQuizIds.length > 0
-        ? prisma.moduleQuizAttempt.findMany({
-            where: { userId: user.id, moduleQuizId: { in: allModuleQuizIds }, passed: true },
-            select: { moduleQuizId: true },
-          })
-        : Promise.resolve([]),
-    ]);
+    const existingProgress = await prisma.lessonProgress.findMany({
+      where: { userId: user.id, lessonId: { in: allLessonIds }, completed: true },
+      select: { lessonId: true },
+    });
 
     const completedSet = new Set(existingProgress.map((p) => p.lessonId));
-    const passedQuizSet = new Set(passedModuleAttempts.map((a) => a.moduleQuizId));
 
     const currentProg = computeCourseProgression(
       course.modules,
       completedSet,
-      passedQuizSet,
+      undefined,
       isStaff
     );
 
     if (!currentProg.unlockedLessonIds.includes(lessonId)) {
       return NextResponse.json(
-        { error: "Materi masih terkunci. Selesaikan materi atau kuis modul sebelumnya terlebih dahulu." },
+        { error: "Materi masih terkunci. Selesaikan materi sebelumnya terlebih dahulu." },
         { status: 403 }
       );
     }
@@ -134,15 +122,45 @@ export async function POST(req: Request) {
     const nextProg = computeCourseProgression(
       course.modules,
       completedSet,
-      passedQuizSet,
+      undefined,
       isStaff
     );
+
+    let certificate = null;
+    const isFullyDone = nextProg.overallProgressPct === 100;
 
     if (enrollment) {
       await prisma.enrollment.update({
         where: { userId_courseId: { userId: user.id, courseId: course.id } },
-        data: { progressPct: nextProg.overallProgressPct },
+        data: {
+          progressPct: nextProg.overallProgressPct,
+          ...(!course.requireFinalQuiz && isFullyDone ? { completedAt: new Date() } : {}),
+        },
       });
+    }
+
+    // Auto-issue E-Certificate on 100% Video/PPT completion if requireFinalQuiz is false
+    if (!course.requireFinalQuiz && isFullyDone) {
+      const existingCert = await prisma.certificate.findUnique({
+        where: { userId_courseId: { userId: user.id, courseId: course.id } },
+      });
+
+      if (existingCert) {
+        certificate = existingCert;
+      } else {
+        const count = await prisma.certificate.count();
+        const certNo = `ABS-${new Date().getFullYear()}-${String(count + 201).padStart(4, "0")}`;
+        certificate = await prisma.certificate.create({
+          data: {
+            certificateNo: certNo,
+            userId: user.id,
+            courseId: course.id,
+            recipientName: user.name,
+            recipientOrg: user.organization,
+            score: 100,
+          },
+        });
+      }
     }
 
     return NextResponse.json({
@@ -150,8 +168,8 @@ export async function POST(req: Request) {
       completed,
       progressPct: nextProg.overallProgressPct,
       unlockedLessonIds: nextProg.unlockedLessonIds,
-      unlockedModuleQuizIds: nextProg.unlockedModuleQuizIds,
       finalQuizUnlocked: nextProg.finalQuizUnlocked,
+      certificateId: certificate?.id ?? null,
     });
   } catch (err) {
     console.error("Progress update error:", err);
