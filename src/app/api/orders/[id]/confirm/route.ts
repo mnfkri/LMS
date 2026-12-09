@@ -16,7 +16,10 @@ export async function PATCH(
     }
 
     const { id } = await context.params;
-    const order = await prisma.order.findUnique({ where: { id } });
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { course: { select: { accessDays: true } } },
+    });
     if (!order) {
       return NextResponse.json({ error: "Pesanan tidak ditemukan." }, { status: 404 });
     }
@@ -42,6 +45,10 @@ export async function PATCH(
         .catch(() => {});
     }
 
+    const expiresAt = new Date(
+      Date.now() + (order.course.accessDays || 365) * 24 * 60 * 60 * 1000
+    );
+
     await prisma.enrollment.upsert({
       where: {
         userId_courseId: {
@@ -49,11 +56,12 @@ export async function PATCH(
           courseId: order.courseId,
         },
       },
-      update: {},
+      update: { expiresAt },
       create: {
         userId: order.userId,
         courseId: order.courseId,
         progressPct: 0,
+        expiresAt,
       },
     });
 

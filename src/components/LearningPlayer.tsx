@@ -279,6 +279,14 @@ export function LearningPlayer({
       setRemainingSec(0);
       return;
     }
+
+    // Record server-side startedAt timestamp for anti-bypass timer validation
+    fetch("/api/progress/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lessonId: activeLesson.id }),
+    }).catch(() => {});
+
     const target = Math.max(0, activeLesson.minWatchSec || 10);
     setRemainingSec(target);
     if (target === 0) return;

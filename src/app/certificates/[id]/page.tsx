@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import QRCode from "qrcode";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatDateID, AUDIENCE_LABELS } from "@/lib/format";
@@ -28,6 +29,15 @@ export default async function CertificateDetailPage({
 
   if (!cert) notFound();
 
+  const baseUrl = (process.env.APP_URL || "https://absolfinlms.vercel.app").replace(/\/$/, "");
+  const verifyUrl = `${baseUrl}/verify/${encodeURIComponent(cert.certificateNo)}`;
+  const qrSvg = await QRCode.toString(verifyUrl, {
+    type: "svg",
+    margin: 1,
+    width: 84,
+    color: { dark: "#10233F", light: "#FFFFFF" },
+  });
+
   return (
     <div className="section">
       <div className="container">
@@ -44,10 +54,15 @@ export default async function CertificateDetailPage({
           }}
         >
           <Link href="/certificates" className="btn btn-ghost btn-sm" style={{ paddingLeft: 0 }}>
-            <ArrowLeft size={16} />
-            <span>Semua Sertifikat</span>
+            <ArrowLeft size={16} strokeWidth={1.5} />
+            <span>Semua sertifikat</span>
           </Link>
-          <PrintCertificateButton />
+          <div style={{ display: "flex", gap: 8 }}>
+            <Link href={`/verify/${cert.certificateNo}`} className="btn btn-secondary btn-sm">
+              Halaman verifikasi publik
+            </Link>
+            <PrintCertificateButton />
+          </div>
         </div>
 
         <div className="certificate-paper">
@@ -57,50 +72,48 @@ export default async function CertificateDetailPage({
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 8,
-                fontSize: "0.78rem",
-                fontWeight: 700,
-                textTransform: "uppercase",
-                letterSpacing: "0.14em",
+                fontSize: "0.82rem",
+                fontWeight: 500,
                 color: "var(--brand-gold)",
-                marginBottom: 14,
+                marginBottom: 12,
               }}
             >
-              <ShieldCheck size={16} />
-              <span>Absolfin Capital Market Academy</span>
+              <ShieldCheck size={16} strokeWidth={1.5} />
+              <span>PT Salasa Inovasi Investama · Absolfin</span>
             </div>
 
             <h1
               style={{
                 fontFamily: "var(--font-serif)",
                 fontSize: "1.9rem",
-                letterSpacing: "0.04em",
-                textTransform: "uppercase",
+                fontWeight: 500,
                 color: "var(--ink-primary)",
-                marginBottom: 14,
+                marginBottom: 12,
               }}
             >
               Sertifikat Kelulusan
             </h1>
 
-            <p style={{ color: "var(--ink-muted)", fontSize: "0.95rem" }}>
+            <p style={{ color: "var(--ink-muted)", fontSize: "0.92rem" }}>
               Dengan ini menyatakan bahwa
             </p>
 
             <div className="certificate-recipient">{cert.user.name}</div>
 
-            <p style={{ color: "var(--ink-secondary)", fontSize: "0.9rem", marginBottom: 22 }}>
+            <p style={{ color: "var(--ink-secondary)", fontSize: "0.88rem", marginBottom: 20 }}>
               Kategori {AUDIENCE_LABELS[cert.user.segment] || cert.user.segment}
               {cert.user.organization ? ` · ${cert.user.organization}` : ""}
             </p>
 
-            <p style={{ color: "var(--ink-muted)", fontSize: "0.92rem", marginBottom: 8 }}>
-              telah menyelesaikan seluruh kurikulum dan lulus ujian kompetensi program
+            <p style={{ color: "var(--ink-muted)", fontSize: "0.9rem", marginBottom: 8 }}>
+              telah menyelesaikan seluruh kurikulum berurutan dan lulus ujian kompetensi program
             </p>
 
             <h2
               style={{
                 fontFamily: "var(--font-serif)",
-                fontSize: "1.55rem",
+                fontSize: "1.5rem",
+                fontWeight: 500,
                 color: "var(--brand-navy)",
                 maxWidth: 680,
                 margin: "0 auto 24px",
@@ -119,22 +132,22 @@ export default async function CertificateDetailPage({
                 border: "1px solid var(--border-subtle)",
                 borderRadius: "var(--radius-sm)",
                 fontSize: "0.86rem",
-                marginBottom: 38,
+                marginBottom: 32,
               }}
             >
               <div>
-                <span style={{ color: "var(--ink-muted)" }}>Nilai Ujian: </span>
-                <strong style={{ fontFamily: "var(--font-mono)", color: "var(--brand-emerald)" }}>
+                <span style={{ color: "var(--ink-muted)" }}>Nilai ujian: </span>
+                <strong className="tabular" style={{ fontFamily: "var(--font-mono)", color: "var(--brand-emerald)", fontWeight: 500 }}>
                   {cert.score}%
                 </strong>
               </div>
               <div>
-                <span style={{ color: "var(--ink-muted)" }}>Durasi Program: </span>
-                <strong>{cert.course.durationHours} Jam Pelajaran</strong>
+                <span style={{ color: "var(--ink-muted)" }}>Durasi: </span>
+                <strong style={{ fontWeight: 500 }}>{cert.course.durationHours} jam pelajaran</strong>
               </div>
               <div>
-                <span style={{ color: "var(--ink-muted)" }}>Tanggal Terbit: </span>
-                <strong>{formatDateID(cert.issuedAt)}</strong>
+                <span style={{ color: "var(--ink-muted)" }}>Tanggal terbit: </span>
+                <strong style={{ fontWeight: 500 }}>{formatDateID(cert.issuedAt)}</strong>
               </div>
             </div>
 
@@ -155,31 +168,45 @@ export default async function CertificateDetailPage({
                   style={{
                     fontFamily: "var(--font-serif)",
                     fontSize: "1.1rem",
-                    fontWeight: 700,
+                    fontWeight: 500,
                     color: "var(--brand-navy)",
                   }}
                 >
                   {cert.course.instructor.name}
                 </div>
                 <div style={{ fontSize: "0.8rem", color: "var(--ink-muted)" }}>
-                  Lead Instructor · Absolfin Academy
+                  Lead Instructor · Absolfin Capital Market Academy
                 </div>
               </div>
 
-              <div style={{ textAlign: "right" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                <div style={{ textAlign: "right" }}>
+                  <div
+                    className="tabular"
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: "0.86rem",
+                      fontWeight: 500,
+                      color: "var(--ink-primary)",
+                    }}
+                  >
+                    No. {cert.certificateNo}
+                  </div>
+                  <div style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
+                    Pindai QR untuk verifikasi keaslian
+                  </div>
+                </div>
                 <div
                   style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "0.86rem",
-                    fontWeight: 700,
-                    color: "var(--ink-primary)",
+                    width: 84,
+                    height: 84,
+                    padding: 4,
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 6,
+                    background: "#ffffff",
                   }}
-                >
-                  No. {cert.certificateNo}
-                </div>
-                <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
-                  Terverifikasi oleh Sistem LMS Absolfin
-                </div>
+                  dangerouslySetInnerHTML={{ __html: qrSvg }}
+                />
               </div>
             </div>
           </div>

@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || (user.role !== "ADMIN" && user.role !== "INSTRUCTOR")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const { id } = await context.params;
+    const body = await req.json();
+
+    const updated = await prisma.course.update({
+      where: { id },
+      data: {
+        title: body.title ? String(body.title).trim() : undefined,
+        subtitle: body.subtitle ? String(body.subtitle).trim() : undefined,
+        price: typeof body.price === "number" ? Math.max(0, body.price) : undefined,
+        accessDays:
+          typeof body.accessDays === "number"
+            ? Math.max(1, body.accessDays)
+            : undefined,
+        thumbnail: body.thumbnail ? String(body.thumbnail).trim() : undefined,
+        published: typeof body.published === "boolean" ? body.published : undefined,
+      },
+    });
+
+    return NextResponse.json({ course: updated });
+  } catch (err) {
+    console.error("Update course error:", err);
+    return NextResponse.json({ error: "Gagal memperbarui kursus." }, { status: 500 });
+  }
+}

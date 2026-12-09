@@ -1020,6 +1020,22 @@ img {
   gap: 16px;
 }
 
+.desktop-auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-menu-toggle {
+  display: none;
+}
+
+.mobile-drawer {
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+}
+
 /* Responsive */
 @media (max-width: 1024px) {
   .hero-grid,
@@ -1044,13 +1060,20 @@ img {
   }
 }
 
+@media (max-width: 860px) {
+  .nav-links,
+  .desktop-auth-actions {
+    display: none;
+  }
+  .mobile-menu-toggle {
+    display: inline-flex;
+  }
+}
+
 @media (max-width: 680px) {
   .courses-grid,
   .kpi-grid {
     grid-template-columns: 1fr;
-  }
-  .nav-links {
-    display: none;
   }
   .certificate-inner {
     padding: 24px 20px;

@@ -16,6 +16,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { AUDIENCE_LABELS, LEVEL_LABELS, formatRupiah, parsePricingTiers } from "@/lib/format";
+import { FreePreviewPanel } from "@/components/FreePreviewPanel";
 
 export default async function CourseDetailPage({
   params,
@@ -138,14 +139,25 @@ export default async function CourseDetailPage({
               style={{
                 fontFamily: "var(--font-serif)",
                 fontSize: "1.4rem",
+                fontWeight: 500,
                 marginBottom: 8,
               }}
             >
-              Silabus Berurutan ({course.modules.length} Modul · {totalLessons} Materi)
+              Silabus berurutan ({course.modules.length} modul · {totalLessons} materi)
             </h2>
-            <p style={{ fontSize: "0.86rem", color: "var(--ink-secondary)", marginBottom: 16 }}>
+            <p style={{ fontSize: "0.86rem", color: "var(--ink-secondary)", marginBottom: 12 }}>
               Peserta wajib menyelesaikan setiap materi (Video &amp; Slide PPT) serta lulus Mini-Quiz modul secara berurutan sebelum membuka modul berikutnya.
             </p>
+
+            {!isUnlocked && course.modules[0]?.lessons[0] && (
+              <div style={{ marginBottom: 20 }}>
+                <FreePreviewPanel
+                  lessonTitle={course.modules[0].lessons[0].title}
+                  videoUrl={course.modules[0].lessons[0].videoUrl}
+                  content={course.modules[0].lessons[0].content}
+                />
+              </div>
+            )}
 
             {course.modules.map((mod) => (
               <div key={mod.id} className="syllabus-module">

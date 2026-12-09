@@ -20,6 +20,7 @@ export function CheckoutClient({
   tiers: PricingTier[];
 }) {
   const router = useRouter();
+  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
   const [selectedTierKey, setSelectedTierKey] = useState(tiers[0]?.key || "reguler");
   const [voucherInput, setVoucherInput] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState<{
@@ -31,14 +32,34 @@ export function CheckoutClient({
   } | null>(null);
   const [voucherMsg, setVoucherMsg] = useState("");
   const [voucherErr, setVoucherErr] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"DEMO_INSTANT" | "TRANSFER_MANUAL">("DEMO_INSTANT");
+  const [paymentMethod, setPaymentMethod] = useState<"DEMO_INSTANT" | "TRANSFER_MANUAL">(
+    demoMode ? "DEMO_INSTANT" : "TRANSFER_MANUAL"
+  );
   const [paymentNote, setPaymentNote] = useState("");
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
+  const [proofName, setProofName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [pendingInvoice, setPendingInvoice] = useState<{
     invoiceNo: string;
     finalAmount: number;
   } | null>(null);
+
+  function handleProofFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1_500_000) {
+      setError("Ukuran gambar bukti transfer maksimal 1.5 MB.");
+      return;
+    }
+    setError("");
+    setProofName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setProofUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
 
   const activeTier = tiers.find((t) => t.key === selectedTierKey) || tiers[0];
   const baseAmount = activeTier?.price || 0;
@@ -90,6 +111,7 @@ export function CheckoutClient({
           voucherCode: appliedVoucher?.code || null,
           paymentMethod: finalAmount === 0 ? "VOUCHER_100" : paymentMethod,
           paymentNote: paymentNote.trim() || null,
+          proofUrl,
         }),
       });
       const data = await res.json();
@@ -261,34 +283,36 @@ export function CheckoutClient({
 
         {finalAmount > 0 && (
           <div className="surface-card">
-            <h2 style={{ fontSize: "1.15rem", marginBottom: 14 }}>3. Metode Pembayaran</h2>
+            <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 14 }}>3. Metode pembayaran</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <label
-                style={{
-                  display: "flex",
-                  gap: 10,
-                  padding: "13px 16px",
-                  borderRadius: "var(--radius-sm)",
-                  border: paymentMethod === "DEMO_INSTANT" ? "2px solid var(--brand-emerald)" : "1px solid var(--border-subtle)",
-                  cursor: "pointer",
-                }}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  checked={paymentMethod === "DEMO_INSTANT"}
-                  onChange={() => setPaymentMethod("DEMO_INSTANT")}
-                  style={{ marginTop: 4 }}
-                />
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>
-                    Simulasi Bayar Instan (Mode Preview)
+              {demoMode && (
+                <label
+                  style={{
+                    display: "flex",
+                    gap: 10,
+                    padding: "13px 16px",
+                    borderRadius: "var(--radius-sm)",
+                    border: paymentMethod === "DEMO_INSTANT" ? "2px solid var(--brand-emerald)" : "1px solid var(--border-subtle)",
+                    cursor: "pointer",
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    checked={paymentMethod === "DEMO_INSTANT"}
+                    onChange={() => setPaymentMethod("DEMO_INSTANT")}
+                    style={{ marginTop: 4 }}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: "0.92rem" }}>
+                      Simulasi bayar instan (Mode preview)
+                    </div>
+                    <div style={{ fontSize: "0.82rem", color: "var(--ink-secondary)" }}>
+                      Langsung berstatus lunas dan membuka akses pelatihan LMS sekarang juga untuk uji coba.
+                    </div>
                   </div>
-                  <div style={{ fontSize: "0.82rem", color: "var(--ink-secondary)" }}>
-                    Langsung berstatus LUNAS dan membuka akses pelatihan LMS sekarang juga untuk uji coba.
-                  </div>
-                </div>
-              </label>
+                </label>
+              )}
 
               <label
                 style={{
@@ -308,29 +332,49 @@ export function CheckoutClient({
                   style={{ marginTop: 4 }}
                 />
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>
-                    Transfer Bank Manual (Verifikasi Admin)
+                  <div style={{ fontWeight: 600, fontSize: "0.92rem" }}>
+                    Transfer bank manual (Verifikasi Admin)
                   </div>
                   <div style={{ fontSize: "0.82rem", color: "var(--ink-secondary)" }}>
-                    Pesanan berstatus Menunggu Konfirmasi hingga Admin klik Konfirmasi Lunas di Panel Admin.
+                    Unggah bukti transfer agar Admin dapat mengonfirmasi dan membuka akses kelas Anda.
                   </div>
                 </div>
               </label>
             </div>
 
             {paymentMethod === "TRANSFER_MANUAL" && (
-              <div className="form-group" style={{ marginTop: 14, marginBottom: 0 }}>
-                <label htmlFor="payment-note" className="form-label">
-                  Catatan / Nama Pengirim Rekening
-                </label>
-                <input
-                  id="payment-note"
-                  type="text"
-                  className="input"
-                  placeholder="Contoh: Transfer BCA a.n. Nama Anda"
-                  value={paymentNote}
-                  onChange={(e) => setPaymentNote(e.target.value)}
-                />
+              <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="payment-note" className="form-label">
+                    Catatan / nama pengirim rekening
+                  </label>
+                  <input
+                    id="payment-note"
+                    type="text"
+                    className="input"
+                    placeholder="Contoh: Transfer BCA a.n. Nama Anda"
+                    value={paymentNote}
+                    onChange={(e) => setPaymentNote(e.target.value)}
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="payment-proof" className="form-label">
+                    Unggah bukti transfer (JPG/PNG, maks. 1.5 MB — opsional)
+                  </label>
+                  <input
+                    id="payment-proof"
+                    type="file"
+                    accept="image/*"
+                    className="input"
+                    style={{ height: "auto", padding: 8 }}
+                    onChange={handleProofFile}
+                  />
+                  {proofName && (
+                    <span style={{ fontSize: "0.78rem", color: "var(--brand-emerald)", marginTop: 4, display: "block" }}>
+                      File siap dikirim: {proofName}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
           </div>

@@ -53,6 +53,31 @@ export async function POST(req: Request) {
       );
     }
 
+    if (enrollment?.expiresAt && enrollment.expiresAt < new Date() && !isStaff) {
+      return NextResponse.json(
+        { error: "Masa akses pelatihan Anda telah berakhir. Silakan perpanjang akses." },
+        { status: 403 }
+      );
+    }
+
+    // Server-side minimum watch timer validation (anti-bypass)
+    if (completed && !isStaff && lesson.minWatchSec > 0) {
+      const progressRow = await prisma.lessonProgress.findUnique({
+        where: { userId_lessonId: { userId: user.id, lessonId } },
+      });
+      if (progressRow && !progressRow.completed) {
+        const elapsedSec = (Date.now() - progressRow.startedAt.getTime()) / 1000;
+        const requiredSec = Math.max(0, lesson.minWatchSec - 2);
+        if (elapsedSec < requiredSec) {
+          const waitMore = Math.ceil(requiredSec - elapsedSec);
+          return NextResponse.json(
+            { error: `Harap simak materi minimal ${waitMore} detik lagi sebelum menandai selesai.` },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
     const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
     const allModuleQuizIds = course.modules
       .map((m) => m.moduleQuiz?.id)
@@ -74,7 +99,6 @@ export async function POST(req: Request) {
     const completedSet = new Set(existingProgress.map((p) => p.lessonId));
     const passedQuizSet = new Set(passedModuleAttempts.map((a) => a.moduleQuizId));
 
-    // Strict sequential check before marking complete
     const currentProg = computeCourseProgression(
       course.modules,
       completedSet,
@@ -98,6 +122,7 @@ export async function POST(req: Request) {
       create: {
         userId: user.id,
         lessonId,
+        startedAt: new Date(),
         completed,
         completedAt: completed ? new Date() : null,
       },

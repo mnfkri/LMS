@@ -151,43 +151,43 @@ function LoginFormInner() {
           </button>
         </form>
 
-        <div
-          style={{
-            marginTop: 24,
-            paddingTop: 20,
-            borderTop: "1px solid var(--border-subtle)",
-          }}
-        >
-          <p
+        {process.env.NEXT_PUBLIC_DEMO_MODE !== "false" && (
+          <div
             style={{
-              fontSize: "0.75rem",
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              color: "var(--ink-muted)",
-              marginBottom: 10,
+              marginTop: 24,
+              paddingTop: 20,
+              borderTop: "1px solid var(--border-subtle)",
             }}
           >
-            Masuk Cepat Demo (Sandi: absolfin123)
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ justifyContent: "space-between", width: "100%", fontSize: "0.8rem" }}
-                disabled={loading}
-                onClick={() => submitLogin(acc.email, "absolfin123")}
-              >
-                <span>{acc.label}</span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.73rem", color: "var(--ink-muted)" }}>
-                  {acc.email}
-                </span>
-              </button>
-            ))}
+            <p
+              style={{
+                fontSize: "0.78rem",
+                fontWeight: 500,
+                color: "var(--ink-muted)",
+                marginBottom: 10,
+              }}
+            >
+              Masuk cepat mode preview (sandi: absolfin123)
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ justifyContent: "space-between", width: "100%", fontSize: "0.8rem" }}
+                  disabled={loading}
+                  onClick={() => submitLogin(acc.email, "absolfin123")}
+                >
+                  <span>{acc.label}</span>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.73rem", color: "var(--ink-muted)" }}>
+                    {acc.email}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <p style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--ink-secondary)", marginTop: 22 }}>
           Belum memiliki akun?{" "}

@@ -375,6 +375,16 @@ export default async function DashboardPage() {
                           {ord.paymentNote}
                         </div>
                       )}
+                      {ord.proofUrl && (
+                        <a
+                          href={ord.proofUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ fontSize: "0.74rem", color: "var(--brand-navy)", textDecoration: "underline", display: "inline-block", marginTop: 2 }}
+                        >
+                          Lihat bukti transfer
+                        </a>
+                      )}
                     </td>
                     <td>
                       <div style={{ fontWeight: 600 }}>{ord.user.name}</div>
@@ -412,6 +422,46 @@ export default async function DashboardPage() {
 
         {/* Corporate & Campus Voucher Manager */}
         {user.role === "ADMIN" && <VoucherManager initialVouchers={vouchers} />}
+
+        {/* Course Curriculum Management List */}
+        <div className="surface-card" style={{ marginBottom: 28 }}>
+          <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 14 }}>
+            Kelola Kurikulum, Video, Slide PPT &amp; Bank Soal ({courses.length})
+          </h2>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Program</th>
+                  <th>Harga mulai</th>
+                  <th>Peserta</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {courses.map((c) => (
+                  <tr key={c.id}>
+                    <td style={{ fontWeight: 500 }}>{c.title}</td>
+                    <td className="tabular" style={{ fontFamily: "var(--font-mono)" }}>
+                      {formatRupiah(c.price)}
+                    </td>
+                    <td className="tabular" style={{ fontFamily: "var(--font-mono)" }}>
+                      {c._count.enrollments}
+                    </td>
+                    <td>
+                      <Link
+                        href={`/dashboard/courses/${c.id}`}
+                        className="btn btn-secondary btn-sm"
+                      >
+                        Edit kurikulum &amp; soal
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
 
         {/* Course Builder Studio */}
         <CreateCourseForm />

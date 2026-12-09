@@ -83,6 +83,7 @@ model Order {
   status         String    @default("PENDING") // PENDING | PAID | CANCELLED
   paymentMethod  String    @default("TRANSFER_MANUAL") // TRANSFER_MANUAL | DEMO_INSTANT | VOUCHER_100
   paymentNote    String?
+  proofUrl       String?
   paidAt         DateTime?
   createdAt      DateTime  @default(now())
 }
@@ -121,6 +122,7 @@ model Lesson {
   type           String           @default("VIDEO") // VIDEO | PPT | ARTICLE | DOCUMENT
   durationMin    Int              @default(15)
   minWatchSec    Int              @default(10)
+  isFreePreview  Boolean          @default(false)
   content        String
   videoUrl       String?
   pptUrl         String?
@@ -191,6 +193,7 @@ model Enrollment {
   course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
   progressPct Int       @default(0)
   enrolledAt  DateTime  @default(now())
+  expiresAt   DateTime?
   completedAt DateTime?
 
   @@unique([userId, courseId])
@@ -202,6 +205,7 @@ model LessonProgress {
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   lessonId    String
   lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  startedAt   DateTime  @default(now())
   completed   Boolean   @default(false)
   completedAt DateTime?
 

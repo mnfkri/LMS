@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { parsePricingTiers } from "@/lib/format";
+import { isDemoModeEnabled } from "@/lib/demo-mode";
 
 export async function POST(req: Request) {
   try {
@@ -16,6 +17,14 @@ export async function POST(req: Request) {
     const voucherCodeRaw = body.voucherCode ? String(body.voucherCode).trim().toUpperCase() : "";
     const paymentMethodRaw = String(body.paymentMethod || "TRANSFER_MANUAL");
     const paymentNote = body.paymentNote ? String(body.paymentNote).trim() : null;
+    const proofUrl = body.proofUrl ? String(body.proofUrl).trim() : null;
+
+    if (paymentMethodRaw === "DEMO_INSTANT" && !isDemoModeEnabled()) {
+      return NextResponse.json(
+        { error: "Mode pembayaran simulasi tidak aktif pada mode produksi. Gunakan Transfer Manual atau Kode Voucher." },
+        { status: 403 }
+      );
+    }
 
     const course = await prisma.course.findUnique({ where: { id: courseId } });
     if (!course) {
@@ -50,11 +59,12 @@ export async function POST(req: Request) {
     }
 
     const finalAmount = Math.max(0, baseAmount - discountAmount);
-    const isInstantPaid = finalAmount === 0 || paymentMethodRaw === "DEMO_INSTANT";
+    const isInstantPaid =
+      finalAmount === 0 || (paymentMethodRaw === "DEMO_INSTANT" && isDemoModeEnabled());
     const paymentMethod =
       finalAmount === 0
         ? "VOUCHER_100"
-        : paymentMethodRaw === "DEMO_INSTANT"
+        : isInstantPaid
           ? "DEMO_INSTANT"
           : "TRANSFER_MANUAL";
 
@@ -74,6 +84,7 @@ export async function POST(req: Request) {
         status: isInstantPaid ? "PAID" : "PENDING",
         paymentMethod,
         paymentNote,
+        proofUrl: proofUrl && proofUrl.length <= 2_000_000 ? proofUrl : null,
         paidAt: isInstantPaid ? new Date() : null,
       },
     });
@@ -86,13 +97,15 @@ export async function POST(req: Request) {
     }
 
     if (isInstantPaid) {
+      const expiresAt = new Date(Date.now() + (course.accessDays || 365) * 24 * 60 * 60 * 1000);
       await prisma.enrollment.upsert({
         where: { userId_courseId: { userId: user.id, courseId: course.id } },
-        update: {},
+        update: { expiresAt },
         create: {
           userId: user.id,
           courseId: course.id,
           progressPct: 0,
+          expiresAt,
         },
       });
     }

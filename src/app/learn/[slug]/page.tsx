@@ -38,9 +38,12 @@ export default async function LearnCoursePage({
     where: { userId_courseId: { userId: user.id, courseId: course.id } },
   });
 
-  // Strict Paid Gate: non-enrolled students MUST purchase / redeem voucher first!
+  // Strict Paid Gate & Access Expiry check
   if (!enrollment && !isStaff) {
     redirect(`/checkout/${course.slug}`);
+  }
+  if (enrollment?.expiresAt && enrollment.expiresAt < new Date() && !isStaff) {
+    redirect(`/courses/${course.slug}`);
   }
 
   const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
