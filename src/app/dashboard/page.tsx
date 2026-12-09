@@ -16,6 +16,7 @@ import { VoucherManager } from "@/components/VoucherManager";
 import { ProofPreviewModal } from "@/components/ProofPreviewModal";
 import { DashboardTabs } from "@/components/DashboardTabs";
 import { UserRoleManager } from "@/components/UserRoleManager";
+import { AdminDriveAccessButton } from "@/components/AdminDriveAccessButton";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -319,7 +320,7 @@ export default async function DashboardPage() {
     prisma.enrollment.findMany({
       include: {
         user: { select: { name: true, email: true, segment: true, organization: true } },
-        course: { select: { title: true, slug: true, level: true } },
+        course: { select: { title: true, slug: true, level: true, driveFolderId: true } },
       },
       orderBy: { enrolledAt: "desc" },
     }),
@@ -506,6 +507,7 @@ export default async function DashboardPage() {
                   <th>Program</th>
                   <th>Progres</th>
                   <th>Status</th>
+                  {user.role === "ADMIN" && <th>Akses Google Drive</th>}
                 </tr>
               </thead>
               <tbody>
@@ -547,6 +549,15 @@ export default async function DashboardPage() {
                           <span className="badge badge-gold">Sedang belajar</span>
                         )}
                       </td>
+                      {user.role === "ADMIN" && (
+                        <td>
+                          <AdminDriveAccessButton
+                            enrollmentId={enr.id}
+                            hasDriveFolder={Boolean(enr.course.driveFolderId)}
+                            hasActivePermission={Boolean(enr.drivePermissionId)}
+                          />
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

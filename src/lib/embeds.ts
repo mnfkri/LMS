@@ -29,6 +29,12 @@ export function toVideoEmbedUrl(raw?: string | null): string | null {
     return `https://player.vimeo.com/video/${vimeo[1]}`;
   }
 
+  // Google Drive private video file -> /preview iframe
+  const gDrive = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (gDrive) {
+    return `https://drive.google.com/file/d/${gDrive[1]}/preview`;
+  }
+
   return url;
 }
 

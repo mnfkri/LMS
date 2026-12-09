@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { parsePricingTiers } from "@/lib/format";
 import { isDemoModeEnabled } from "@/lib/demo-mode";
+import { grantDriveFolderViewer } from "@/lib/google-drive";
 
 export async function POST(req: Request) {
   try {
@@ -104,14 +105,25 @@ export async function POST(req: Request) {
 
     if (isInstantPaid) {
       const expiresAt = new Date(Date.now() + (course.accessDays || 365) * 24 * 60 * 60 * 1000);
+      const driveRes = course.driveFolderId
+        ? await grantDriveFolderViewer(course.driveFolderId, user.email)
+        : null;
+
       await prisma.enrollment.upsert({
         where: { userId_courseId: { userId: user.id, courseId: course.id } },
-        update: { expiresAt },
+        update: {
+          expiresAt,
+          ...(driveRes?.ok && driveRes.permissionId
+            ? { drivePermissionId: driveRes.permissionId, driveAccessGrantedAt: new Date() }
+            : {}),
+        },
         create: {
           userId: user.id,
           courseId: course.id,
           progressPct: 0,
           expiresAt,
+          drivePermissionId: driveRes?.ok ? driveRes.permissionId || null : null,
+          driveAccessGrantedAt: driveRes?.ok ? new Date() : null,
         },
       });
     }

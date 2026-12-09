@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { extractDriveFolderId } from "@/lib/google-drive";
 
 export async function PATCH(
   req: Request,
@@ -32,6 +33,10 @@ export async function PATCH(
         accessDays:
           typeof body.accessDays === "number"
             ? Math.max(1, body.accessDays)
+            : undefined,
+        driveFolderId:
+          body.driveFolderId !== undefined
+            ? extractDriveFolderId(String(body.driveFolderId || ""))
             : undefined,
         thumbnail: body.thumbnail ? String(body.thumbnail).trim() : undefined,
         published: typeof body.published === "boolean" ? body.published : undefined,

@@ -11,6 +11,7 @@ type EditorCourse = {
   subtitle: string;
   price: number;
   accessDays: number;
+  driveFolderId: string | null;
   thumbnail: string;
   published: boolean;
   modules: Array<{
@@ -54,6 +55,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
   const [title, setTitle] = useState(course.title);
   const [price, setPrice] = useState(course.price);
   const [accessDays, setAccessDays] = useState(course.accessDays);
+  const [driveFolderId, setDriveFolderId] = useState(course.driveFolderId || "");
   const [thumbnail, setThumbnail] = useState(course.thumbnail);
 
   // New module
@@ -94,6 +96,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
           title,
           price: Number(price),
           accessDays: Number(accessDays),
+          driveFolderId,
           thumbnail,
         }),
       });
@@ -272,6 +275,21 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
               onChange={(e) => setThumbnail(e.target.value)}
             />
           </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">
+            Google Drive Folder ID / Link (Auto-Access Materi Privat Video &amp; PPT)
+          </label>
+          <input
+            id="input-drive-folder-id"
+            className="input"
+            placeholder="Tempel link folder https://drive.google.com/drive/folders/... atau Folder ID"
+            value={driveFolderId}
+            onChange={(e) => setDriveFolderId(e.target.value)}
+          />
+          <span style={{ fontSize: "0.76rem", color: "var(--ink-muted)", display: "block", marginTop: 4 }}>
+            Peserta yang sudah lunas (PAID / Voucher 100%) otomatis diberi akses Viewer ke folder Drive ini. Pastikan folder sudah di-share ke Service Account sebagai Editor.
+          </span>
         </div>
         <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
           <Save size={16} strokeWidth={1.5} />

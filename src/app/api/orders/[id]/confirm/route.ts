@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { grantDriveFolderViewer } from "@/lib/google-drive";
 
 export async function PATCH(
   _req: Request,
@@ -18,7 +19,10 @@ export async function PATCH(
     const { id } = await context.params;
     const order = await prisma.order.findUnique({
       where: { id },
-      include: { course: { select: { accessDays: true } } },
+      include: {
+        course: { select: { accessDays: true, driveFolderId: true } },
+        user: { select: { email: true } },
+      },
     });
     if (!order) {
       return NextResponse.json({ error: "Pesanan tidak ditemukan." }, { status: 404 });
@@ -50,6 +54,10 @@ export async function PATCH(
       Date.now() + (order.course.accessDays || 365) * 24 * 60 * 60 * 1000
     );
 
+    const driveRes = order.course.driveFolderId
+      ? await grantDriveFolderViewer(order.course.driveFolderId, order.user.email)
+      : null;
+
     await prisma.enrollment.upsert({
       where: {
         userId_courseId: {
@@ -57,16 +65,26 @@ export async function PATCH(
           courseId: order.courseId,
         },
       },
-      update: { expiresAt },
+      update: {
+        expiresAt,
+        ...(driveRes?.ok && driveRes.permissionId
+          ? { drivePermissionId: driveRes.permissionId, driveAccessGrantedAt: new Date() }
+          : {}),
+      },
       create: {
         userId: order.userId,
         courseId: order.courseId,
         progressPct: 0,
         expiresAt,
+        drivePermissionId: driveRes?.ok ? driveRes.permissionId || null : null,
+        driveAccessGrantedAt: driveRes?.ok ? new Date() : null,
       },
     });
 
-    return NextResponse.json({ order: updated });
+    return NextResponse.json({
+      order: updated,
+      driveAccess: driveRes,
+    });
   } catch (err) {
     console.error("Confirm order error:", err);
     return NextResponse.json(

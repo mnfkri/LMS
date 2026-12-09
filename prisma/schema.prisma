@@ -53,6 +53,7 @@ model Course {
   price            Int           @default(0)
   pricingTiersJson String?
   accessDays       Int           @default(365)
+  driveFolderId    String?
   thumbnail        String
   published        Boolean       @default(true)
   instructorId     String
@@ -193,9 +194,11 @@ model Enrollment {
   courseId    String
   course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
   progressPct Int       @default(0)
-  enrolledAt  DateTime  @default(now())
-  expiresAt   DateTime?
-  completedAt DateTime?
+  enrolledAt           DateTime  @default(now())
+  expiresAt            DateTime?
+  completedAt          DateTime?
+  drivePermissionId    String?
+  driveAccessGrantedAt DateTime?
 
   @@unique([userId, courseId])
 }
