@@ -5,14 +5,37 @@ import { getCurrentUser } from "@/lib/auth";
 import { CourseCatalog, type CatalogCourse } from "@/components/CourseCatalog";
 
 const CORPORATE_CLIENTS = [
-  "Bank BRI",
-  "BNI Life",
-  "Heksa Life",
-  "Bank Sumut",
-  "Dapen Mandiri",
-  "Dapen Pusri",
-  "YKP BNI",
-  "YKP Permata",
+  { code: "BRI", name: "Bank BRI" },
+  { code: "BNI", name: "BNI Life" },
+  { code: "HKS", name: "Heksa Life" },
+  { code: "BSM", name: "Bank Sumut" },
+  { code: "DPM", name: "Dapen Mandiri" },
+  { code: "DPP", name: "Dapen Pusri" },
+  { code: "YKB", name: "YKP BNI" },
+  { code: "YKP", name: "YKP Permata" },
+];
+
+const FACULTY = [
+  {
+    name: "Raka Pratama, CFA, WMI",
+    role: "Lead Instructor · Asesor LSP IKEPAMI",
+    avatar: "/images/trainer-1.svg",
+  },
+  {
+    name: "Nadia Hartono, WPPE",
+    role: "Institutional Equities & Brokerage",
+    avatar: "/images/trainer-2.svg",
+  },
+  {
+    name: "Hendra Wijaya, WMI",
+    role: "Fixed Income & Manajemen Portofolio",
+    avatar: "/images/trainer-3.svg",
+  },
+  {
+    name: "Ayu Larasati, WAPERD",
+    role: "Wealth Management & Reksa Dana",
+    avatar: "/images/trainer-4.svg",
+  },
 ];
 
 export default async function HomePage() {
@@ -121,10 +144,17 @@ export default async function HomePage() {
               className="hero-visual-img"
             />
             <div className="hero-visual-caption">
-              <div>
-                <div className="hero-visual-title">Ruang belajar berurutan Absolfin LMS</div>
-                <div className="hero-visual-meta">
-                  Video, slide PPT, mini-quiz modul, dan ujian akhir CBT
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <img
+                  src="/images/logo-mark.png"
+                  alt="Absolfin"
+                  style={{ width: 28, height: 28, objectFit: "contain", borderRadius: 6 }}
+                />
+                <div>
+                  <div className="hero-visual-title">Absolfin Learning Hub</div>
+                  <div className="hero-visual-meta">
+                    Video, slide PPT, mini-quiz modul, dan e-sertifikat QR
+                  </div>
                 </div>
               </div>
               <span className="course-code-mono" style={{ fontSize: "0.78rem" }}>
@@ -135,63 +165,18 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingBottom: 16 }}>
-        <div className="container">
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-              gap: 24,
-            }}
-          >
-            <div className="surface-card" style={{ padding: 20 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, color: "var(--ink-secondary)" }}>
-                <ShieldCheck size={16} strokeWidth={1.5} />
-                <span style={{ fontSize: "0.94rem", fontWeight: 600, color: "var(--ink-primary)" }}>
-                  Sertifikasi berbasis kompetensi
-                </span>
-              </div>
-              <p style={{ fontSize: "0.875rem", color: "var(--ink-secondary)" }}>
-                Persiapan lisensi WMI, WPPE, WPPE-P, WAPERD, dan WPEE selaras SKKNI dan LSP IKEPAMI / BNSP.
-              </p>
-            </div>
-            <div className="surface-card" style={{ padding: 20 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, color: "var(--ink-secondary)" }}>
-                <GraduationCap size={16} strokeWidth={1.5} />
-                <span style={{ fontSize: "0.94rem", fontWeight: 600, color: "var(--ink-primary)" }}>
-                  Jalur mahasiswa &amp; KSPM
-                </span>
-              </div>
-              <p style={{ fontSize: "0.875rem", color: "var(--ink-secondary)" }}>
-                Tarif subsidi mahasiswa dan kode voucher kampus untuk akselerasi karir di industri pasar modal.
-              </p>
-            </div>
-            <div className="surface-card" style={{ padding: 20 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, color: "var(--ink-secondary)" }}>
-                <Building2 size={16} strokeWidth={1.5} />
-                <span style={{ fontSize: "0.94rem", fontWeight: 600, color: "var(--ink-primary)" }}>
-                  In-house training &amp; voucher B2B
-                </span>
-              </div>
-              <p style={{ fontSize: "0.875rem", color: "var(--ink-secondary)" }}>
-                Pembelian massal satu invoice dengan kode voucher korporat serta laporan progres CSV terpusat.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      {/* Catalog Section (Balanced 2x2 Grid with 4 unique editorial photos) */}
       <section className="section" id="katalog">
         <div className="container">
           <div className="section-header">
             <div>
               <h2 className="section-title">Katalog pelatihan &amp; sertifikasi</h2>
               <p className="section-subtitle">
-                Pilih program, selesaikan pembayaran atau gunakan kode voucher, lalu pelajari materi secara berurutan
+                Pilih program, gunakan kode voucher kampus/korporat atau pembayaran, lalu belajar berurutan di LMS
               </p>
             </div>
             <Link href="/lms" className="btn btn-secondary btn-sm">
-              Lihat semua program
+              Semua program
             </Link>
           </div>
 
@@ -199,37 +184,101 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 16 }}>
+      {/* Deep Navy Editorial Contrast Band: Corporate B2B & Client Monogram Crests */}
+      <section className="navy-band">
         <div className="container">
-          <div className="surface-card" style={{ padding: 24 }}>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 16,
-                marginBottom: 16,
-              }}
-            >
-              <div>
-                <h2 style={{ fontSize: "1.05rem", fontWeight: 600, marginBottom: 4 }}>
-                  Mitra pelatihan institusi &amp; korporasi
-                </h2>
-                <p style={{ fontSize: "0.84rem", color: "var(--ink-muted)" }}>
-                  SK Kemenkumham RI No. AHU-003671.AH.01.30.tahun 2022
-                </p>
+          <div className="navy-band-grid">
+            <div>
+              <div className="navy-eyebrow">Solusi Korporasi &amp; Galeri Investasi</div>
+              <h2 className="navy-title">
+                Satu invoice untuk tim perusahaan, dana pensiun, dan mahasiswa KSPM
+              </h2>
+              <p className="navy-desc">
+                Aktifkan pelatihan massal dengan sistem kode voucher khusus dan pantau progres belajar peserta serta rekap e-sertifikat secara terpusat.
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+                <Link href="/corporate" className="btn btn-on-navy">
+                  <span>Pelajari solusi korporat</span>
+                  <ArrowRight size={16} strokeWidth={1.5} />
+                </Link>
+                <Link href="/verify" className="btn btn-outline-navy">
+                  Verifikasi sertifikat
+                </Link>
               </div>
-              <Link href="/corporate" className="btn btn-secondary btn-sm">
-                Solusi korporat B2B
-              </Link>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {CORPORATE_CLIENTS.map((client) => (
-                <span key={client} className="badge badge-neutral" style={{ padding: "4px 12px", fontSize: "0.82rem" }}>
-                  {client}
-                </span>
-              ))}
+
+            <div>
+              <div style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.68)", marginBottom: 12 }}>
+                Dipercaya institusi keuangan &amp; korporasi Indonesia
+              </div>
+              <div className="client-crest-grid">
+                {CORPORATE_CLIENTS.map((c) => (
+                  <div key={c.name} className="client-crest">
+                    <span className="client-crest-code">{c.code}</span>
+                    <span className="client-crest-name">{c.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Compact Faculty & Pillars Section */}
+      <section className="section">
+        <div className="container">
+          <div className="section-header" style={{ marginBottom: 20 }}>
+            <div>
+              <h2 className="section-title">Pengajar praktisi &amp; asesor pasar modal</h2>
+              <p className="section-subtitle">
+                Dibimbing langsung oleh pemegang lisensi WMI, WPPE, WAPERD, dan praktisi industri keuangan
+              </p>
+            </div>
+          </div>
+
+          <div className="faculty-grid" style={{ marginBottom: 28 }}>
+            {FACULTY.map((f) => (
+              <div key={f.name} className="surface-card faculty-card">
+                <img
+                  src={f.avatar}
+                  alt={f.name}
+                  style={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flexShrink: 0 }}
+                />
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: "0.9rem", lineHeight: 1.3 }}>{f.name}</div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginTop: 2 }}>{f.role}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+              gap: 16,
+            }}
+          >
+            <div className="surface-card" style={{ padding: 16, display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <ShieldCheck size={16} strokeWidth={1.5} color="var(--ink-muted)" style={{ marginTop: 3, flexShrink: 0 }} />
+              <div>
+                <div style={{ fontSize: "0.88rem", fontWeight: 600 }}>Berstandar SKKNI &amp; BNSP</div>
+                <div style={{ fontSize: "0.8rem", color: "var(--ink-secondary)" }}>Selaras uji kompetensi LSP IKEPAMI dan regulasi OJK</div>
+              </div>
+            </div>
+            <div className="surface-card" style={{ padding: 16, display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <GraduationCap size={16} strokeWidth={1.5} color="var(--ink-muted)" style={{ marginTop: 3, flexShrink: 0 }} />
+              <div>
+                <div style={{ fontSize: "0.88rem", fontWeight: 600 }}>Subsidi Mahasiswa &amp; Dosen</div>
+                <div style={{ fontSize: "0.8rem", color: "var(--ink-secondary)" }}>Tarif khusus akademisi dan kode voucher KSPM</div>
+              </div>
+            </div>
+            <div className="surface-card" style={{ padding: 16, display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <Building2 size={16} strokeWidth={1.5} color="var(--ink-muted)" style={{ marginTop: 3, flexShrink: 0 }} />
+              <div>
+                <div style={{ fontSize: "0.88rem", fontWeight: 600 }}>Legalitas Resmi</div>
+                <div style={{ fontSize: "0.8rem", color: "var(--ink-secondary)" }}>PT Salasa Inovasi Investama · AHU-003671.AH.01.30.2022</div>
+              </div>
             </div>
           </div>
         </div>

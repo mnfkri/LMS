@@ -1,15 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, X } from "lucide-react";
+import {
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+  User as UserIcon,
+  LayoutDashboard,
+  Award,
+  ShieldCheck,
+} from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/format";
 
 export function Navbar({ user }: { user: SessionUser | null }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -25,7 +46,8 @@ export function Navbar({ user }: { user: SessionUser | null }) {
         .toUpperCase()
     : "";
 
-  const links = [
+  // Quiet, airy 4-link primary navigation
+  const primaryLinks = [
     { href: "/", label: "Beranda", active: pathname === "/" },
     {
       href: "/lms",
@@ -33,46 +55,39 @@ export function Navbar({ user }: { user: SessionUser | null }) {
       active: pathname.startsWith("/lms") || pathname.startsWith("/courses"),
     },
     { href: "/corporate", label: "Corporate B2B", active: pathname === "/corporate" },
-    { href: "/verify", label: "Verifikasi", active: pathname.startsWith("/verify") },
     { href: "/about", label: "Tentang", active: pathname === "/about" },
-    ...(user
-      ? [
-          {
-            href: "/dashboard",
-            label: user.role === "STUDENT" ? "Kelas Saya" : "Panel Admin",
-            active: pathname.startsWith("/dashboard"),
-          },
-          {
-            href: "/certificates",
-            label: "Sertifikat",
-            active: pathname.startsWith("/certificates"),
-          },
-        ]
-      : []),
   ];
 
   return (
     <header className="site-header">
       <div className="container header-inner">
-        <Link href="/" className="brand-mark" id="nav-brand-home" onClick={() => setMobileOpen(false)}>
+        <Link
+          href="/"
+          className="brand-mark"
+          id="nav-brand-home"
+          onClick={() => {
+            setMobileOpen(false);
+            setMenuOpen(false);
+          }}
+        >
           <img
             src="/images/logo-mark.png"
             alt="Logo Absolfin"
             style={{
-              width: 32,
-              height: 32,
+              width: 34,
+              height: 34,
               objectFit: "contain",
               borderRadius: 6,
             }}
           />
           <span className="brand-text-group">
             <span className="brand-name">Absolfin</span>
-            <span className="brand-sub">Pelatihan &amp; LMS Pasar Modal</span>
+            <span className="brand-sub">Capital Market LMS</span>
           </span>
         </Link>
 
         <nav className="nav-links" aria-label="Navigasi utama">
-          {links.map((item) => (
+          {primaryLinks.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -86,23 +101,81 @@ export function Navbar({ user }: { user: SessionUser | null }) {
         <div className="header-actions">
           <div className="desktop-auth-actions">
             {user ? (
-              <>
-                <Link href="/dashboard" className="user-pill" id="nav-user-profile">
-                  <span className="user-avatar">{initials}</span>
-                  <span style={{ fontWeight: 500 }}>{user.name.split(" ")[0]}</span>
-                  <span className="user-role-tag">{ROLE_LABELS[user.role] || user.role}</span>
-                </Link>
+              <div className="profile-menu-wrap" ref={menuRef}>
                 <button
                   type="button"
-                  onClick={handleLogout}
-                  className="btn btn-ghost btn-sm"
-                  id="btn-logout"
-                  title="Keluar"
+                  id="nav-user-menu-btn"
+                  className="user-pill"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((v) => !v)}
+                  style={{ cursor: "pointer" }}
                 >
-                  <LogOut size={16} strokeWidth={1.5} />
-                  <span>Keluar</span>
+                  <span className="user-avatar">{initials}</span>
+                  <span style={{ fontWeight: 500 }}>{user.name.split(" ")[0]}</span>
+                  <ChevronDown size={14} strokeWidth={1.5} color="var(--ink-muted)" />
                 </button>
-              </>
+
+                {menuOpen && (
+                  <div className="profile-dropdown" role="menu">
+                    <div className="profile-dropdown-head">
+                      <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "var(--ink-primary)" }}>
+                        {user.name}
+                      </div>
+                      <div style={{ fontSize: "0.76rem", color: "var(--ink-muted)" }}>
+                        {ROLE_LABELS[user.role] || user.role} · {user.email}
+                      </div>
+                    </div>
+
+                    <div className="profile-dropdown-list">
+                      <Link
+                        href="/profile"
+                        className="profile-dropdown-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <UserIcon size={16} strokeWidth={1.5} />
+                        <span>Profil saya</span>
+                      </Link>
+                      <Link
+                        href="/dashboard"
+                        className="profile-dropdown-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <LayoutDashboard size={16} strokeWidth={1.5} />
+                        <span>{user.role === "STUDENT" ? "Kelas saya" : "Panel Admin"}</span>
+                      </Link>
+                      <Link
+                        href="/certificates"
+                        className="profile-dropdown-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <Award size={16} strokeWidth={1.5} />
+                        <span>Sertifikat</span>
+                      </Link>
+                      <Link
+                        href="/verify"
+                        className="profile-dropdown-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <ShieldCheck size={16} strokeWidth={1.5} />
+                        <span>Verifikasi sertifikat</span>
+                      </Link>
+                    </div>
+
+                    <div className="profile-dropdown-foot">
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="profile-dropdown-item"
+                        id="btn-logout"
+                        style={{ width: "100%", color: "var(--danger)" }}
+                      >
+                        <LogOut size={16} strokeWidth={1.5} />
+                        <span>Keluar</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
                 <Link href="/login" className="nav-text-link" id="nav-login">
@@ -132,7 +205,7 @@ export function Navbar({ user }: { user: SessionUser | null }) {
         <div className="mobile-drawer" role="dialog" aria-label="Menu navigasi mobile">
           <div className="container" style={{ paddingTop: 12, paddingBottom: 16 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 12 }}>
-              {links.map((item) => (
+              {primaryLinks.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -143,6 +216,22 @@ export function Navbar({ user }: { user: SessionUser | null }) {
                   {item.label}
                 </Link>
               ))}
+              {user && (
+                <>
+                  <Link href="/profile" className="nav-link" style={{ width: "100%" }} onClick={() => setMobileOpen(false)}>
+                    Profil saya
+                  </Link>
+                  <Link href="/dashboard" className="nav-link" style={{ width: "100%" }} onClick={() => setMobileOpen(false)}>
+                    {user.role === "STUDENT" ? "Kelas saya" : "Panel Admin"}
+                  </Link>
+                  <Link href="/certificates" className="nav-link" style={{ width: "100%" }} onClick={() => setMobileOpen(false)}>
+                    Sertifikat
+                  </Link>
+                </>
+              )}
+              <Link href="/verify" className="nav-link" style={{ width: "100%" }} onClick={() => setMobileOpen(false)}>
+                Verifikasi sertifikat
+              </Link>
             </div>
 
             <div
@@ -157,37 +246,27 @@ export function Navbar({ user }: { user: SessionUser | null }) {
             >
               {user ? (
                 <>
-                  <div style={{ fontSize: "0.84rem" }}>
+                  <Link
+                    href="/profile"
+                    onClick={() => setMobileOpen(false)}
+                    style={{ fontSize: "0.84rem" }}
+                  >
                     <strong style={{ fontWeight: 500 }}>{user.name}</strong>
                     <div style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
                       {ROLE_LABELS[user.role] || user.role}
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="btn btn-secondary btn-sm"
-                  >
+                  </Link>
+                  <button type="button" onClick={handleLogout} className="btn btn-secondary btn-sm">
                     <LogOut size={16} strokeWidth={1.5} />
                     <span>Keluar</span>
                   </button>
                 </>
               ) : (
                 <>
-                  <Link
-                    href="/login"
-                    className="btn btn-secondary btn-sm"
-                    style={{ flex: 1 }}
-                    onClick={() => setMobileOpen(false)}
-                  >
+                  <Link href="/login" className="btn btn-secondary btn-sm" style={{ flex: 1 }} onClick={() => setMobileOpen(false)}>
                     Masuk
                   </Link>
-                  <Link
-                    href="/register"
-                    className="btn btn-primary btn-sm"
-                    style={{ flex: 1 }}
-                    onClick={() => setMobileOpen(false)}
-                  >
+                  <Link href="/register" className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => setMobileOpen(false)}>
                     Daftar akun
                   </Link>
                 </>

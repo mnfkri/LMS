@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Award, ArrowRight, Download, BookOpen, CheckCircle2, Clock } from "lucide-react";
+import { Award, ArrowRight, Download, BookOpen, CheckCircle2, Clock, User as UserIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -14,6 +14,7 @@ import { CreateCourseForm } from "@/components/CreateCourseForm";
 import { AdminOrderConfirmButton } from "@/components/AdminOrderConfirmButton";
 import { VoucherManager } from "@/components/VoucherManager";
 import { ProofPreviewModal } from "@/components/ProofPreviewModal";
+import { DashboardTabs } from "@/components/DashboardTabs";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -22,7 +23,7 @@ export default async function DashboardPage() {
   const isStaff = user.role === "ADMIN" || user.role === "INSTRUCTOR";
 
   if (!isStaff) {
-    // STUDENT PORTAL
+    // STUDENT TABBED WORKSPACE (Anti-Scroll)
     const [enrollments, orders, certificates] = await Promise.all([
       prisma.enrollment.findMany({
         where: { userId: user.id },
@@ -55,68 +56,26 @@ export default async function DashboardPage() {
         : 0;
     const pendingCount = orders.filter((o) => o.status === "PENDING").length;
 
-    return (
-      <div className="section">
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <p className="hero-eyebrow" style={{ marginBottom: 8 }}>
-                {user.name} · {AUDIENCE_LABELS[user.segment] || user.segment}
+    const studentTabs = [
+      {
+        id: "classes",
+        label: "Kelas aktif",
+        count: enrollments.length,
+        content:
+          enrollments.length === 0 ? (
+            <div className="surface-card" style={{ textAlign: "center", padding: "40px 24px" }}>
+              <p style={{ fontWeight: 500, marginBottom: 8 }}>
+                Anda belum memiliki pelatihan yang aktif
               </p>
-              <h1 className="section-title">Kelas &amp; progres belajar</h1>
-              <p className="section-subtitle">
-                {user.organization
-                  ? `${user.organization} · Daftar pelatihan aktif, riwayat pesanan, dan e-sertifikat`
-                  : "Daftar pelatihan aktif, riwayat pesanan, dan e-sertifikat"}
-              </p>
-            </div>
-            <Link href="/lms" className="btn btn-primary btn-sm">
-              <BookOpen size={15} />
-              <span>Beli Pelatihan Lain</span>
-            </Link>
-          </div>
-
-          <div className="kpi-grid">
-            <div className="kpi-card">
-              <div className="kpi-label">Kelas Terbuka</div>
-              <div className="kpi-value">{enrollments.length}</div>
-              <div className="kpi-sub">Sudah dibeli / aktif</div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Rata-rata Progres</div>
-              <div className="kpi-value">{avgProgress}%</div>
-              <div className="kpi-sub">Materi &amp; Mini-Quiz</div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Menunggu Konfirmasi</div>
-              <div className="kpi-value">{pendingCount}</div>
-              <div className="kpi-sub">Pesanan transfer manual</div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">E-Sertifikat</div>
-              <div className="kpi-value">{certificates.length}</div>
-              <div className="kpi-sub">Terverifikasi Absolfin</div>
-            </div>
-          </div>
-
-          <h2 style={{ fontFamily: "var(--font-serif)", fontSize: "1.4rem", marginBottom: 16 }}>
-            Kelas Saya (Akses Terbuka)
-          </h2>
-
-          {enrollments.length === 0 ? (
-            <div className="surface-card" style={{ textAlign: "center", padding: "40px 20px", marginBottom: 32 }}>
-              <p style={{ fontWeight: 600, marginBottom: 8 }}>
-                Anda belum memiliki pelatihan yang aktif.
-              </p>
-              <p style={{ fontSize: "0.88rem", color: "var(--ink-secondary)", marginBottom: 16 }}>
+              <p style={{ fontSize: "0.875rem", color: "var(--ink-secondary)", marginBottom: 16 }}>
                 Pilih program di katalog dan gunakan kode voucher atau pembayaran untuk membuka akses LMS.
               </p>
               <Link href="/lms" className="btn btn-primary btn-sm">
-                Buka Katalog Pelatihan
+                Buka katalog pelatihan
               </Link>
             </div>
           ) : (
-            <div className="courses-grid" style={{ marginBottom: 36 }}>
+            <div className="courses-grid">
               {enrollments.map((enr) => (
                 <div key={enr.id} className="course-card">
                   <div className="course-thumb-wrap">
@@ -128,23 +87,22 @@ export default async function DashboardPage() {
                   </div>
                   <div className="course-body">
                     <div className="course-tags">
-                      {enr.course.code && <span className="badge badge-gold">{enr.course.code}</span>}
-                      <span className="badge badge-neutral">
-                        {LEVEL_LABELS[enr.course.level]}
+                      <span className="course-meta-line">
+                        {enr.course.code && <span className="course-code-mono">{enr.course.code}</span>}
+                        {enr.course.code && <span>·</span>}
+                        <span>{LEVEL_LABELS[enr.course.level]}</span>
                       </span>
                       {enr.progressPct === 100 && (
-                        <span className="badge badge-emerald">
-                          <CheckCircle2 size={12} /> Selesai
-                        </span>
+                        <span className="badge badge-emerald">Selesai</span>
                       )}
                     </div>
                     <h3 className="course-title">{enr.course.title}</h3>
                     {enr.expiresAt && (
-                      <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginBottom: 4 }}>
+                      <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginBottom: 8 }}>
                         Akses aktif s.d. {formatDateID(enr.expiresAt)}
                       </div>
                     )}
-                    <div style={{ margin: "12px 0 16px" }}>
+                    <div style={{ margin: "8px 0 16px" }}>
                       <div
                         style={{
                           display: "flex",
@@ -154,15 +112,12 @@ export default async function DashboardPage() {
                         }}
                       >
                         <span style={{ color: "var(--ink-secondary)" }}>Progres berurutan</span>
-                        <strong style={{ fontFamily: "var(--font-mono)" }}>
+                        <span className="tabular" style={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
                           {enr.progressPct}%
-                        </strong>
+                        </span>
                       </div>
                       <div className="progress-track">
-                        <div
-                          className="progress-fill"
-                          style={{ width: `${enr.progressPct}%` }}
-                        />
+                        <div className="progress-fill" style={{ width: `${enr.progressPct}%` }} />
                       </div>
                     </div>
                     <Link
@@ -177,11 +132,21 @@ export default async function DashboardPage() {
                 </div>
               ))}
             </div>
-          )}
-
-          {orders.length > 0 && (
-            <div className="surface-card" style={{ marginBottom: 28 }}>
-              <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 14 }}>Riwayat pesanan &amp; pembelian</h2>
+          ),
+      },
+      {
+        id: "orders",
+        label: "Riwayat pesanan",
+        count: orders.length,
+        content:
+          orders.length === 0 ? (
+            <div className="surface-card" style={{ textAlign: "center", padding: "36px 24px" }}>
+              <p style={{ color: "var(--ink-secondary)", fontSize: "0.9rem" }}>
+                Belum ada riwayat pesanan pelatihan.
+              </p>
+            </div>
+          ) : (
+            <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
@@ -226,41 +191,46 @@ export default async function DashboardPage() {
                 </table>
               </div>
             </div>
-          )}
-
-          {certificates.length > 0 && (
-            <div className="surface-card">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                <h2 style={{ fontSize: "1.15rem" }}>Sertifikat Terbaru</h2>
-                <Link href="/certificates" className="btn btn-ghost btn-sm">
-                  Lihat Semua
-                </Link>
-              </div>
+          ),
+      },
+      {
+        id: "certificates",
+        label: "Sertifikat",
+        count: certificates.length,
+        content:
+          certificates.length === 0 ? (
+            <div className="surface-card" style={{ textAlign: "center", padding: "36px 24px" }}>
+              <p style={{ color: "var(--ink-secondary)", fontSize: "0.9rem" }}>
+                Selesaikan seluruh materi dan lulus ujian akhir untuk menerbitkan e-sertifikat.
+              </p>
+            </div>
+          ) : (
+            <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>No. Sertifikat</th>
+                      <th>No. sertifikat</th>
                       <th>Program</th>
                       <th>Nilai</th>
-                      <th>Tanggal Terbit</th>
+                      <th>Tanggal terbit</th>
                       <th>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
                     {certificates.map((cert) => (
                       <tr key={cert.id}>
-                        <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
+                        <td style={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
                           {cert.certificateNo}
                         </td>
                         <td>{cert.course.title}</td>
-                        <td style={{ fontFamily: "var(--font-mono)", color: "var(--brand-emerald)", fontWeight: 700 }}>
+                        <td style={{ fontFamily: "var(--font-mono)", color: "var(--brand-emerald)", fontWeight: 500 }}>
                           {cert.score}%
                         </td>
                         <td>{formatDateID(cert.issuedAt)}</td>
                         <td>
                           <Link href={`/certificates/${cert.id}`} className="btn btn-secondary btn-sm">
-                            <Award size={14} /> Buka
+                            <Award size={14} strokeWidth={1.5} /> Buka
                           </Link>
                         </td>
                       </tr>
@@ -269,13 +239,61 @@ export default async function DashboardPage() {
                 </table>
               </div>
             </div>
-          )}
+          ),
+      },
+    ];
+
+    return (
+      <div className="section" style={{ paddingTop: 32 }}>
+        <div className="container">
+          <div className="section-header" style={{ marginBottom: 20 }}>
+            <div>
+              <p className="hero-eyebrow" style={{ marginBottom: 8 }}>
+                <Link href="/profile" style={{ textDecoration: "underline" }}>
+                  {user.name}
+                </Link>{" "}
+                · {AUDIENCE_LABELS[user.segment] || user.segment}
+              </p>
+              <h1 className="section-title">Kelas &amp; progres belajar</h1>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Link href="/profile" className="btn btn-secondary btn-sm">
+                <UserIcon size={15} strokeWidth={1.5} />
+                <span>Profil saya</span>
+              </Link>
+              <Link href="/lms" className="btn btn-primary btn-sm">
+                <BookOpen size={15} strokeWidth={1.5} />
+                <span>Beli pelatihan</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="kpi-grid">
+            <div className="kpi-card">
+              <div className="kpi-label">Kelas terbuka</div>
+              <div className="kpi-value">{enrollments.length}</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Rata-rata progres</div>
+              <div className="kpi-value">{avgProgress}%</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Menunggu konfirmasi</div>
+              <div className="kpi-value">{pendingCount}</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">E-sertifikat</div>
+              <div className="kpi-value">{certificates.length}</div>
+            </div>
+          </div>
+
+          <DashboardTabs tabs={studentTabs} defaultTab="classes" />
         </div>
       </div>
     );
   }
 
-  // ADMIN & INSTRUCTOR PANEL
+  // ADMIN & INSTRUCTOR TABBED WORKSPACE (Anti-Scroll)
   const [students, courses, enrollments, orders, vouchers, certificates] = await Promise.all([
     prisma.user.findMany({ where: { role: "STUDENT" } }),
     prisma.course.findMany({
@@ -306,80 +324,31 @@ export default async function DashboardPage() {
     .filter((o) => o.status === "PAID")
     .reduce((acc, o) => acc + o.finalAmount, 0);
 
-  return (
-    <div className="section">
-      <div className="container">
-        <div className="section-header">
-          <div>
-            <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
-              Panel {ROLE_LABELS[user.role]} · Absolfin LMS
-            </p>
-            <h1 className="section-title">Pembayaran, Voucher, Kurikulum &amp; Analitik</h1>
-            <p className="section-subtitle">
-              Konfirmasi transfer peserta, kelola kode voucher korporat/kampus, terbitkan pelatihan, dan ekspor laporan progres.
-            </p>
-          </div>
-
-          <a
-            href="/api/analytics/export"
-            id="btn-export-csv"
-            className="btn btn-secondary btn-sm"
-          >
-            <Download size={16} />
-            <span>Ekspor Laporan CSV</span>
-          </a>
-        </div>
-
-        <div className="kpi-grid">
-          <div className="kpi-card">
-            <div className="kpi-label">Total Peserta</div>
-            <div className="kpi-value">{students.length}</div>
-            <div className="kpi-sub">{enrollments.length} kelas aktif terbuka</div>
-          </div>
-          <div className="kpi-card">
-            <div className="kpi-label">Order Menunggu</div>
-            <div className="kpi-value" style={{ color: pendingOrders.length > 0 ? "var(--brand-gold)" : undefined }}>
-              {pendingOrders.length}
-            </div>
-            <div className="kpi-sub">Perlu konfirmasi manual</div>
-          </div>
-          <div className="kpi-card">
-            <div className="kpi-label">Transaksi Lunas</div>
-            <div className="kpi-value" style={{ fontSize: "1.35rem" }}>
-              {formatRupiah(totalRevenue)}
-            </div>
-            <div className="kpi-sub">{orders.filter((o) => o.status === "PAID").length} pesanan paid</div>
-          </div>
-          <div className="kpi-card">
-            <div className="kpi-label">E-Sertifikat</div>
-            <div className="kpi-value">{certificates.length}</div>
-            <div className="kpi-sub">Dari {courses.length} program aktif</div>
-          </div>
-        </div>
-
-        {/* Orders & Manual Payment Confirmation */}
-        <div className="surface-card" style={{ marginBottom: 28 }}>
-          <h2 style={{ fontSize: "1.15rem", marginBottom: 14 }}>
-            Manajemen Pesanan &amp; Konfirmasi Pembayaran ({orders.length})
-          </h2>
+  const adminTabs = [
+    {
+      id: "orders",
+      label: "Pesanan & pembayaran",
+      count: pendingOrders.length,
+      content: (
+        <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Invoice</th>
                   <th>Peserta</th>
-                  <th>Program &amp; Paket</th>
+                  <th>Program &amp; paket</th>
                   <th>Total</th>
-                  <th>Status / Aksi</th>
+                  <th>Status / aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {orders.map((ord) => (
                   <tr key={ord.id}>
-                    <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
+                    <td style={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
                       {ord.invoiceNo}
                       {ord.paymentNote && (
-                        <div style={{ fontSize: "0.73rem", color: "var(--ink-muted)", fontFamily: "var(--font-sans)", fontWeight: 400 }}>
+                        <div style={{ fontSize: "0.74rem", color: "var(--ink-muted)", fontFamily: "var(--font-sans)", fontWeight: 400 }}>
                           {ord.paymentNote}
                         </div>
                       )}
@@ -424,64 +393,72 @@ export default async function DashboardPage() {
             </table>
           </div>
         </div>
-
-        {/* Corporate & Campus Voucher Manager */}
-        {user.role === "ADMIN" && <VoucherManager initialVouchers={vouchers} />}
-
-        {/* Course Curriculum Management List */}
-        <div className="surface-card" style={{ marginBottom: 28 }}>
-          <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 14 }}>
-            Kelola Kurikulum, Video, Slide PPT &amp; Bank Soal ({courses.length})
-          </h2>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Program</th>
-                  <th>Harga mulai</th>
-                  <th>Peserta</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {courses.map((c) => (
-                  <tr key={c.id}>
-                    <td style={{ fontWeight: 500 }}>{c.title}</td>
-                    <td className="tabular" style={{ fontFamily: "var(--font-mono)" }}>
-                      {formatRupiah(c.price)}
-                    </td>
-                    <td className="tabular" style={{ fontFamily: "var(--font-mono)" }}>
-                      {c._count.enrollments}
-                    </td>
-                    <td>
-                      <Link
-                        href={`/dashboard/courses/${c.id}`}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        Edit kurikulum &amp; soal
-                      </Link>
-                    </td>
+      ),
+    },
+    {
+      id: "curriculum",
+      label: "Kurikulum & pelatihan",
+      count: courses.length,
+      content: (
+        <div>
+          <div className="surface-card" style={{ padding: 0, overflow: "hidden", marginBottom: 20 }}>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Program</th>
+                    <th>Harga mulai</th>
+                    <th>Peserta</th>
+                    <th>Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {courses.map((c) => (
+                    <tr key={c.id}>
+                      <td style={{ fontWeight: 500 }}>{c.title}</td>
+                      <td className="tabular" style={{ fontFamily: "var(--font-mono)" }}>
+                        {formatRupiah(c.price)}
+                      </td>
+                      <td className="tabular" style={{ fontFamily: "var(--font-mono)" }}>
+                        {c._count.enrollments}
+                      </td>
+                      <td>
+                        <Link href={`/dashboard/courses/${c.id}`} className="btn btn-secondary btn-sm">
+                          Edit kurikulum &amp; soal
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
+          <CreateCourseForm />
         </div>
-
-        {/* Course Builder Studio */}
-        <CreateCourseForm />
-
-        {/* Student Progress Table */}
-        <div className="surface-card">
-          <h2 style={{ fontSize: "1.15rem", marginBottom: 14 }}>
-            Laporan Progres &amp; Sertifikasi Peserta ({enrollments.length})
-          </h2>
+      ),
+    },
+    ...(user.role === "ADMIN"
+      ? [
+          {
+            id: "vouchers",
+            label: "Kode voucher",
+            count: vouchers.length,
+            content: <VoucherManager initialVouchers={vouchers} />,
+          },
+        ]
+      : []),
+    {
+      id: "progress",
+      label: "Progres peserta",
+      count: enrollments.length,
+      content: (
+        <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Nama Peserta</th>
-                  <th>Segmen &amp; Instansi</th>
+                  <th>Nama peserta</th>
+                  <th>Segmen &amp; instansi</th>
                   <th>Program</th>
                   <th>Progres</th>
                   <th>Status</th>
@@ -493,13 +470,13 @@ export default async function DashboardPage() {
                   return (
                     <tr key={enr.id}>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{enr.user.name}</div>
+                        <div style={{ fontWeight: 500 }}>{enr.user.name}</div>
                         <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
                           {enr.user.email}
                         </div>
                       </td>
                       <td>
-                        <span className="badge badge-neutral" style={{ marginBottom: 3 }}>
+                        <span className="badge badge-neutral" style={{ marginBottom: 2 }}>
                           {AUDIENCE_LABELS[enr.user.segment] || enr.user.segment}
                         </span>
                         <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
@@ -509,11 +486,8 @@ export default async function DashboardPage() {
                       <td>{enr.course.title}</td>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <div className="progress-track" style={{ width: 76 }}>
-                            <div
-                              className="progress-fill"
-                              style={{ width: `${enr.progressPct}%` }}
-                            />
+                          <div className="progress-track" style={{ width: 72 }}>
+                            <div className="progress-fill" style={{ width: `${enr.progressPct}%` }} />
                           </div>
                           <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.8rem" }}>
                             {enr.progressPct}%
@@ -523,10 +497,10 @@ export default async function DashboardPage() {
                       <td>
                         {cert ? (
                           <Link href={`/certificates/${cert.id}`} className="badge badge-emerald">
-                            <Award size={12} /> Lulus ({cert.score}%)
+                            <Award size={12} strokeWidth={1.5} /> Lulus ({cert.score}%)
                           </Link>
                         ) : (
-                          <span className="badge badge-gold">Sedang Belajar</span>
+                          <span className="badge badge-gold">Sedang belajar</span>
                         )}
                       </td>
                     </tr>
@@ -536,6 +510,54 @@ export default async function DashboardPage() {
             </table>
           </div>
         </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="section" style={{ paddingTop: 32 }}>
+      <div className="container">
+        <div className="section-header" style={{ marginBottom: 20 }}>
+          <div>
+            <p className="hero-eyebrow" style={{ marginBottom: 8 }}>
+              Panel {ROLE_LABELS[user.role]} ·{" "}
+              <Link href="/profile" style={{ textDecoration: "underline" }}>
+                {user.name}
+              </Link>
+            </p>
+            <h1 className="section-title">Operasional &amp; analitik LMS</h1>
+          </div>
+
+          <a href="/api/analytics/export" id="btn-export-csv" className="btn btn-secondary btn-sm">
+            <Download size={16} strokeWidth={1.5} />
+            <span>Ekspor laporan CSV</span>
+          </a>
+        </div>
+
+        <div className="kpi-grid">
+          <div className="kpi-card">
+            <div className="kpi-label">Total peserta</div>
+            <div className="kpi-value">{students.length}</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">Order menunggu</div>
+            <div className="kpi-value" style={{ color: pendingOrders.length > 0 ? "var(--brand-gold)" : undefined }}>
+              {pendingOrders.length}
+            </div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">Transaksi lunas</div>
+            <div className="kpi-value" style={{ fontSize: "1.3rem" }}>
+              {formatRupiah(totalRevenue)}
+            </div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-label">E-sertifikat</div>
+            <div className="kpi-value">{certificates.length}</div>
+          </div>
+        </div>
+
+        <DashboardTabs tabs={adminTabs} defaultTab={pendingOrders.length > 0 ? "orders" : "progress"} />
       </div>
     </div>
   );
