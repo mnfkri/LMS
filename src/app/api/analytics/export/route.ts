@@ -48,7 +48,11 @@ export async function GET() {
       cert ? String(cert.score) : "-",
       cert ? cert.certificateNo : "-",
     ]
-      .map((val) => `"${String(val).replace(/"/g, '""')}"`)
+      .map((val) => {
+        const str = String(val);
+        const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+        return `"${safe.replace(/"/g, '""')}"`;
+      })
       .join(",");
   });
 

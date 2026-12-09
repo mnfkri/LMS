@@ -15,6 +15,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "lessonId wajib diisi." }, { status: 400 });
     }
 
+    const lesson = await prisma.lesson.findUnique({
+      where: { id: lessonId },
+      include: { module: { select: { courseId: true } } },
+    });
+    if (!lesson) {
+      return NextResponse.json({ error: "Materi tidak ditemukan." }, { status: 404 });
+    }
+
+    const isStaff = user.role === "ADMIN" || user.role === "INSTRUCTOR";
+    if (!isStaff) {
+      const enrollment = await prisma.enrollment.findUnique({
+        where: {
+          userId_courseId: {
+            userId: user.id,
+            courseId: lesson.module.courseId,
+          },
+        },
+      });
+      if (!enrollment || (enrollment.expiresAt && enrollment.expiresAt < new Date())) {
+        return NextResponse.json({ error: "Akses materi tidak aktif." }, { status: 403 });
+      }
+    }
+
     const existing = await prisma.lessonProgress.findUnique({
       where: { userId_lessonId: { userId: user.id, lessonId } },
     });

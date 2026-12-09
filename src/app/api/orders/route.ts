@@ -17,7 +17,13 @@ export async function POST(req: Request) {
     const voucherCodeRaw = body.voucherCode ? String(body.voucherCode).trim().toUpperCase() : "";
     const paymentMethodRaw = String(body.paymentMethod || "TRANSFER_MANUAL");
     const paymentNote = body.paymentNote ? String(body.paymentNote).trim() : null;
-    const proofUrl = body.proofUrl ? String(body.proofUrl).trim() : null;
+    const rawProof = body.proofUrl ? String(body.proofUrl).trim() : null;
+    const isSafeProof =
+      rawProof &&
+      rawProof.length <= 2_000_000 &&
+      (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(rawProof) ||
+        /^https:\/\/[^\s"'<>]+$/.test(rawProof));
+    const proofUrl = isSafeProof ? rawProof : null;
 
     if (paymentMethodRaw === "DEMO_INSTANT" && !isDemoModeEnabled()) {
       return NextResponse.json(

@@ -13,6 +13,7 @@ import {
 import { CreateCourseForm } from "@/components/CreateCourseForm";
 import { AdminOrderConfirmButton } from "@/components/AdminOrderConfirmButton";
 import { VoucherManager } from "@/components/VoucherManager";
+import { ProofPreviewModal } from "@/components/ProofPreviewModal";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -138,6 +139,11 @@ export default async function DashboardPage() {
                       )}
                     </div>
                     <h3 className="course-title">{enr.course.title}</h3>
+                    {enr.expiresAt && (
+                      <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginBottom: 4 }}>
+                        Akses aktif s.d. {formatDateID(enr.expiresAt)}
+                      </div>
+                    )}
                     <div style={{ margin: "12px 0 16px" }}>
                       <div
                         style={{
@@ -147,7 +153,7 @@ export default async function DashboardPage() {
                           marginBottom: 6,
                         }}
                       >
-                        <span style={{ color: "var(--ink-secondary)" }}>Progres Berurutan</span>
+                        <span style={{ color: "var(--ink-secondary)" }}>Progres berurutan</span>
                         <strong style={{ fontFamily: "var(--font-mono)" }}>
                           {enr.progressPct}%
                         </strong>
@@ -161,11 +167,11 @@ export default async function DashboardPage() {
                     </div>
                     <Link
                       href={`/learn/${enr.course.slug}`}
-                      className="btn btn-emerald btn-sm"
+                      className="btn btn-primary btn-sm"
                       style={{ width: "100%", marginTop: "auto" }}
                     >
-                      <span>{enr.progressPct === 100 ? "Review & Ujian Akhir" : "Lanjutkan Belajar"}</span>
-                      <ArrowRight size={15} />
+                      <span>{enr.progressPct === 100 ? "Review & ujian akhir" : "Lanjutkan belajar"}</span>
+                      <ArrowRight size={15} strokeWidth={1.5} />
                     </Link>
                   </div>
                 </div>
@@ -175,7 +181,7 @@ export default async function DashboardPage() {
 
           {orders.length > 0 && (
             <div className="surface-card" style={{ marginBottom: 28 }}>
-              <h2 style={{ fontSize: "1.15rem", marginBottom: 14 }}>Riwayat Pesanan &amp; Pembelian</h2>
+              <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 14 }}>Riwayat pesanan &amp; pembelian</h2>
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
@@ -183,14 +189,14 @@ export default async function DashboardPage() {
                       <th>Invoice</th>
                       <th>Program</th>
                       <th>Paket</th>
-                      <th>Total Bayar</th>
+                      <th>Total bayar</th>
                       <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {orders.map((ord) => (
                       <tr key={ord.id}>
-                        <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>{ord.invoiceNo}</td>
+                        <td style={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>{ord.invoiceNo}</td>
                         <td>{ord.course.title}</td>
                         <td>{ord.tierLabel}</td>
                         <td style={{ fontFamily: "var(--font-mono)" }}>
@@ -204,11 +210,13 @@ export default async function DashboardPage() {
                         <td>
                           {ord.status === "PAID" ? (
                             <span className="badge badge-emerald">
-                              <CheckCircle2 size={12} /> Lunas · Terbuka
+                              <CheckCircle2 size={12} strokeWidth={1.5} /> Lunas · Terbuka
                             </span>
+                          ) : ord.status === "CANCELLED" ? (
+                            <span className="badge badge-neutral">Dibatalkan / ditolak</span>
                           ) : (
                             <span className="badge badge-gold">
-                              <Clock size={12} /> Menunggu Konfirmasi Admin
+                              <Clock size={12} strokeWidth={1.5} /> Menunggu konfirmasi Admin
                             </span>
                           )}
                         </td>
@@ -376,22 +384,17 @@ export default async function DashboardPage() {
                         </div>
                       )}
                       {ord.proofUrl && (
-                        <a
-                          href={ord.proofUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ fontSize: "0.74rem", color: "var(--brand-navy)", textDecoration: "underline", display: "inline-block", marginTop: 2 }}
-                        >
-                          Lihat bukti transfer
-                        </a>
+                        <div>
+                          <ProofPreviewModal proofUrl={ord.proofUrl} invoiceNo={ord.invoiceNo} />
+                        </div>
                       )}
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{ord.user.name}</div>
+                      <div style={{ fontWeight: 500 }}>{ord.user.name}</div>
                       <div style={{ fontSize: "0.76rem", color: "var(--ink-muted)" }}>{ord.user.email}</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{ord.course.title}</div>
+                      <div style={{ fontWeight: 500 }}>{ord.course.title}</div>
                       <div style={{ fontSize: "0.76rem", color: "var(--ink-muted)" }}>{ord.tierLabel}</div>
                     </td>
                     <td style={{ fontFamily: "var(--font-mono)" }}>
@@ -405,8 +408,10 @@ export default async function DashboardPage() {
                     <td>
                       {ord.status === "PAID" ? (
                         <span className="badge badge-emerald">
-                          <CheckCircle2 size={12} /> Lunas
+                          <CheckCircle2 size={12} strokeWidth={1.5} /> Lunas
                         </span>
+                      ) : ord.status === "CANCELLED" ? (
+                        <span className="badge badge-neutral">Ditolak / dibatalkan</span>
                       ) : user.role === "ADMIN" ? (
                         <AdminOrderConfirmButton orderId={ord.id} />
                       ) : (

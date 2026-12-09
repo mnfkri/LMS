@@ -1,7 +1,16 @@
+function isSafeHttpsUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function toVideoEmbedUrl(raw?: string | null): string | null {
   if (!raw) return null;
   const url = raw.trim();
-  if (!url) return null;
+  if (!url || !isSafeHttpsUrl(url)) return null;
 
   // YouTube standard watch URL
   const ytWatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
@@ -26,7 +35,7 @@ export function toVideoEmbedUrl(raw?: string | null): string | null {
 export function toPptEmbedUrl(raw?: string | null): string | null {
   if (!raw) return null;
   const url = raw.trim();
-  if (!url) return null;
+  if (!url || !isSafeHttpsUrl(url)) return null;
 
   // Google Slides: convert /edit or /view to /embed
   const gSlides = url.match(/docs\.google\.com\/presentation\/d\/([a-zA-Z0-9_-]+)/);
