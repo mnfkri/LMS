@@ -37,11 +37,14 @@ export async function POST(
       );
     }
 
+    const folderLabel = result.folderName ? ` di folder "${result.folderName}"` : "";
+    const failedNote = result.failedCount ? ` (${result.failedCount} file gagal dikunci)` : "";
     return NextResponse.json({
       ok: true,
       lockedCount: result.lockedCount,
       alreadyLockedCount: result.alreadyLockedCount,
-      message: `${result.lockedCount} file baru dikunci anti-download/anti-copy (${result.alreadyLockedCount} file sudah terkunci sebelumnya).`,
+      totalFilesFound: result.totalFilesFound ?? 0,
+      message: `Terdeteksi ${result.totalFilesFound ?? 0} file${folderLabel}: ${result.lockedCount} file baru dikunci anti-download/anti-copy, ${result.alreadyLockedCount} sudah terkunci${failedNote}.`,
     });
   } catch (err) {
     console.error("Lock Drive course endpoint error:", err);

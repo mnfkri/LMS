@@ -138,7 +138,16 @@ export async function grantDriveFolderViewer(
 
 export async function lockDriveFolderFiles(
   folderIdOrUrl: string | null | undefined
-): Promise<{ ok: boolean; lockedCount: number; alreadyLockedCount: number; skipped?: boolean; error?: string }> {
+): Promise<{
+  ok: boolean;
+  lockedCount: number;
+  alreadyLockedCount: number;
+  failedCount?: number;
+  totalFilesFound?: number;
+  folderName?: string;
+  skipped?: boolean;
+  error?: string;
+}> {
   const rootFolderId = extractDriveFolderId(folderIdOrUrl);
   if (!rootFolderId) {
     return {
@@ -167,7 +176,7 @@ export async function lockDriveFolderFiles(
     // Verify folder exists and Service Account has Editor permission
     const folderCheckRes = await fetch(
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(rootFolderId)}?fields=${encodeURIComponent(
-        "id,name,capabilities(canEdit)"
+        "id,name,mimeType,shortcutDetails,capabilities(canEdit)"
       )}&supportsAllDrives=true`,
       {
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -186,6 +195,8 @@ export async function lockDriveFolderFiles(
     const folderMeta = (await folderCheckRes.json()) as {
       id?: string;
       name?: string;
+      mimeType?: string;
+      shortcutDetails?: { targetId?: string };
       capabilities?: { canEdit?: boolean };
     };
 
@@ -198,10 +209,19 @@ export async function lockDriveFolderFiles(
       };
     }
 
+    const effectiveRootId =
+      folderMeta.mimeType === "application/vnd.google-apps.shortcut" &&
+      folderMeta.shortcutDetails?.targetId
+        ? folderMeta.shortcutDetails.targetId
+        : rootFolderId;
+
     const visitedFolders = new Set<string>();
-    const queue: Array<{ id: string; depth: number }> = [{ id: rootFolderId, depth: 0 }];
+    const queue: Array<{ id: string; depth: number }> = [{ id: effectiveRootId, depth: 0 }];
     let lockedCount = 0;
     let alreadyLockedCount = 0;
+    let failedCount = 0;
+    let totalFilesFound = 0;
+    let lastError = "";
 
     while (queue.length > 0) {
       const current = queue.shift()!;
@@ -211,8 +231,8 @@ export async function lockDriveFolderFiles(
       const query = `'${current.id.replace(/'/g, "\\'")}' in parents and trashed = false`;
       const listRes = await fetch(
         `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=${encodeURIComponent(
-          "files(id,name,mimeType,copyRequiresWriterPermission)"
-        )}&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`,
+          "files(id,name,mimeType,copyRequiresWriterPermission,shortcutDetails)"
+        )}&pageSize=200&corpora=allDrives&supportsAllDrives=true&includeItemsFromAllDrives=true`,
         {
           headers: { Authorization: `Bearer ${accessToken}` },
         }
@@ -224,6 +244,9 @@ export async function lockDriveFolderFiles(
           ok: false,
           lockedCount,
           alreadyLockedCount,
+          failedCount,
+          totalFilesFound,
+          folderName: folderMeta.name,
           error: errData?.error?.message || `Gagal membaca isi folder Drive (${listRes.status})`,
         };
       }
@@ -234,6 +257,7 @@ export async function lockDriveFolderFiles(
           name?: string;
           mimeType?: string;
           copyRequiresWriterPermission?: boolean;
+          shortcutDetails?: { targetId?: string; targetMimeType?: string };
         }>;
       };
 
@@ -243,13 +267,28 @@ export async function lockDriveFolderFiles(
           continue;
         }
 
+        const targetId =
+          file.mimeType === "application/vnd.google-apps.shortcut" && file.shortcutDetails?.targetId
+            ? file.shortcutDetails.targetId
+            : file.id;
+
+        if (
+          file.mimeType === "application/vnd.google-apps.shortcut" &&
+          file.shortcutDetails?.targetMimeType === "application/vnd.google-apps.folder"
+        ) {
+          queue.push({ id: targetId, depth: current.depth + 1 });
+          continue;
+        }
+
+        totalFilesFound += 1;
+
         if (file.copyRequiresWriterPermission === true) {
           alreadyLockedCount += 1;
           continue;
         }
 
         const patchRes = await fetch(
-          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?supportsAllDrives=true`,
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(targetId)}?supportsAllDrives=true`,
           {
             method: "PATCH",
             headers: {
@@ -263,12 +302,35 @@ export async function lockDriveFolderFiles(
         if (patchRes.ok) {
           lockedCount += 1;
         } else {
-          console.warn(`Gagal mengunci file Drive ${file.name || file.id}:`, patchRes.status);
+          failedCount += 1;
+          const patchErr = await patchRes.json().catch(() => ({}));
+          lastError =
+            patchErr?.error?.message || `HTTP ${patchRes.status} saat mengunci ${file.name || targetId}`;
+          console.warn(`Gagal mengunci file Drive ${file.name || targetId}:`, lastError);
         }
       }
     }
 
-    return { ok: true, lockedCount, alreadyLockedCount };
+    if (failedCount > 0 && lockedCount === 0) {
+      return {
+        ok: false,
+        lockedCount,
+        alreadyLockedCount,
+        failedCount,
+        totalFilesFound,
+        folderName: folderMeta.name,
+        error: `Ditemukan ${totalFilesFound} file di folder "${folderMeta.name || rootFolderId}", namun ${failedCount} file gagal dikunci: ${lastError}`,
+      };
+    }
+
+    return {
+      ok: true,
+      lockedCount,
+      alreadyLockedCount,
+      failedCount,
+      totalFilesFound,
+      folderName: folderMeta.name,
+    };
   } catch (err) {
     console.error("Lock Drive folder files error:", err);
     return {
