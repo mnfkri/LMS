@@ -57,3 +57,36 @@ export async function PATCH(
     return NextResponse.json({ error: "Gagal memperbarui kursus." }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || (user.role !== "ADMIN" && user.role !== "INSTRUCTOR")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const { id } = await context.params;
+    const existing = await prisma.course.findUnique({
+      where: { id },
+      select: { instructorId: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Kursus tidak ditemukan." }, { status: 404 });
+    }
+    if (user.role === "INSTRUCTOR" && existing.instructorId !== user.id) {
+      return NextResponse.json(
+        { error: "Anda hanya dapat menghapus pelatihan milik Anda sendiri." },
+        { status: 403 }
+      );
+    }
+
+    await prisma.course.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Delete course error:", err);
+    return NextResponse.json({ error: "Gagal menghapus kursus." }, { status: 500 });
+  }
+}

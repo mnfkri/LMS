@@ -141,7 +141,13 @@ export function Navbar({ user }: { user: SessionUser | null }) {
                         onClick={() => setMenuOpen(false)}
                       >
                         <LayoutDashboard size={16} strokeWidth={1.5} />
-                        <span>{user.role === "STUDENT" ? "Kelas saya" : "Panel Admin"}</span>
+                        <span>
+                          {user.role === "STUDENT"
+                            ? "Kelas saya"
+                            : user.role === "INSTRUCTOR"
+                            ? "Panel Pengajar"
+                            : "Panel Admin"}
+                        </span>
                       </Link>
                       <Link
                         href="/certificates"
@@ -222,7 +228,11 @@ export function Navbar({ user }: { user: SessionUser | null }) {
                     Profil saya
                   </Link>
                   <Link href="/dashboard" className="nav-link" style={{ width: "100%" }} onClick={() => setMobileOpen(false)}>
-                    {user.role === "STUDENT" ? "Kelas saya" : "Panel Admin"}
+                    {user.role === "STUDENT"
+                      ? "Kelas saya"
+                      : user.role === "INSTRUCTOR"
+                      ? "Panel Pengajar"
+                      : "Panel Admin"}
                   </Link>
                   <Link href="/certificates" className="nav-link" style={{ width: "100%" }} onClick={() => setMobileOpen(false)}>
                     Sertifikat

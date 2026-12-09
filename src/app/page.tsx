@@ -15,33 +15,10 @@ const CORPORATE_CLIENTS = [
   { code: "YKP", name: "YKP Permata" },
 ];
 
-const FACULTY = [
-  {
-    name: "Raka Pratama, CFA, WMI",
-    role: "Lead Instructor · Asesor LSP IKEPAMI",
-    avatar: "/images/trainer-1.svg",
-  },
-  {
-    name: "Nadia Hartono, WPPE",
-    role: "Institutional Equities & Brokerage",
-    avatar: "/images/trainer-2.svg",
-  },
-  {
-    name: "Hendra Wijaya, WMI",
-    role: "Fixed Income & Manajemen Portofolio",
-    avatar: "/images/trainer-3.svg",
-  },
-  {
-    name: "Ayu Larasati, WAPERD",
-    role: "Wealth Management & Reksa Dana",
-    avatar: "/images/trainer-4.svg",
-  },
-];
-
 export default async function HomePage() {
   const user = await getCurrentUser();
 
-  const [courses, totalStudents, totalCertificates, userEnrollments, pendingOrders] =
+  const [courses, instructors, totalStudents, totalCertificates, userEnrollments, pendingOrders] =
     await Promise.all([
       prisma.course.findMany({
         where: { published: true },
@@ -51,6 +28,11 @@ export default async function HomePage() {
           _count: { select: { enrollments: true } },
         },
         orderBy: { createdAt: "asc" },
+      }),
+      prisma.user.findMany({
+        where: { role: "INSTRUCTOR" },
+        select: { id: true, name: true, organization: true },
+        orderBy: { name: "asc" },
       }),
       prisma.user.count({ where: { role: "STUDENT" } }),
       prisma.certificate.count(),
@@ -227,30 +209,56 @@ export default async function HomePage() {
       {/* Compact Faculty & Pillars Section */}
       <section className="section">
         <div className="container">
-          <div className="section-header" style={{ marginBottom: 20 }}>
-            <div>
-              <h2 className="section-title">Pengajar praktisi &amp; asesor pasar modal</h2>
-              <p className="section-subtitle">
-                Dibimbing langsung oleh pemegang lisensi WMI, WPPE, WAPERD, dan praktisi industri keuangan
-              </p>
-            </div>
-          </div>
-
-          <div className="faculty-grid" style={{ marginBottom: 28 }}>
-            {FACULTY.map((f) => (
-              <div key={f.name} className="surface-card faculty-card">
-                <img
-                  src={f.avatar}
-                  alt={f.name}
-                  style={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flexShrink: 0 }}
-                />
+          {instructors.length > 0 && (
+            <>
+              <div className="section-header" style={{ marginBottom: 20 }}>
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: "0.9rem", lineHeight: 1.3 }}>{f.name}</div>
-                  <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginTop: 2 }}>{f.role}</div>
+                  <h2 className="section-title">Pengajar praktisi &amp; asesor pasar modal</h2>
+                  <p className="section-subtitle">
+                    Dibimbing langsung oleh pengajar terdaftar dan praktisi industri keuangan Absolfin
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
+
+              <div className="faculty-grid" style={{ marginBottom: 28 }}>
+                {instructors.map((inst) => {
+                  const initials = inst.name
+                    .split(" ")
+                    .map((n) => n[0])
+                    .slice(0, 2)
+                    .join("")
+                    .toUpperCase();
+                  return (
+                    <div key={inst.id} className="surface-card faculty-card">
+                      <div
+                        style={{
+                          width: 48,
+                          height: 48,
+                          borderRadius: 10,
+                          background: "var(--accent-soft)",
+                          color: "var(--accent-primary)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontWeight: 600,
+                          fontSize: "0.95rem",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {initials}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: "0.9rem", lineHeight: 1.3 }}>{inst.name}</div>
+                        <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginTop: 2 }}>
+                          {inst.organization || "Pengajar Absolfin"}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           <div
             style={{

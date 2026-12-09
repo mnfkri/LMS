@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PlusCircle } from "lucide-react";
 
-export function CreateCourseForm() {
+export function CreateCourseForm({
+  instructors = [],
+}: {
+  instructors?: Array<{ id: string; name: string; email: string }>;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -20,6 +24,7 @@ export function CreateCourseForm() {
   const [category, setCategory] = useState("Sertifikasi Profesi OJK");
   const [durationHours, setDurationHours] = useState(8);
   const [price, setPrice] = useState(1500000);
+  const [instructorId, setInstructorId] = useState("");
   const [thumbnail, setThumbnail] = useState("/images/course-pasar-modal.jpg");
   const [moduleTitle, setModuleTitle] = useState("Modul 1: Pengantar & Konsep Inti");
   const [lessonTitle, setLessonTitle] = useState("Materi Pembuka & Kerangka Regulasi");
@@ -48,6 +53,7 @@ export function CreateCourseForm() {
           category,
           durationHours: Number(durationHours),
           price: Number(price),
+          instructorId: instructorId || undefined,
           thumbnail,
           moduleTitle,
           lessonTitle,
@@ -215,8 +221,28 @@ export function CreateCourseForm() {
                 <option value="/images/course-pasar-modal.jpg">Seminar Pasar Modal</option>
                 <option value="/images/course-fundamental.jpg">Laporan Keuangan &amp; Valuasi</option>
                 <option value="/images/course-portofolio.jpg">Eksekutif &amp; Korporat</option>
+                <option value="/images/course-waperd.jpg">WAPERD &amp; Reksa Dana</option>
               </select>
             </div>
+
+            {instructors.length > 0 && (
+              <div className="form-group">
+                <label htmlFor="c-instructor" className="form-label">Pengajar Pemilik Kelas (Opsional)</label>
+                <select
+                  id="c-instructor"
+                  className="select"
+                  value={instructorId}
+                  onChange={(e) => setInstructorId(e.target.value)}
+                >
+                  <option value="">Saya sendiri (Pembuat)</option>
+                  {instructors.map((inst) => (
+                    <option key={inst.id} value={inst.id}>
+                      {inst.name} ({inst.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="form-group">

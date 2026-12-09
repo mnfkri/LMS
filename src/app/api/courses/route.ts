@@ -87,6 +87,11 @@ export async function POST(req: Request) {
     const pptUrl = body.pptUrl ? String(body.pptUrl).trim() : null;
     const minWatchSec = Math.max(0, Number(body.minWatchSec) || 10);
 
+    const assignedInstructorId =
+      user.role === "ADMIN" && body.instructorId
+        ? String(body.instructorId).trim()
+        : user.id;
+
     const course = await prisma.course.create({
       data: {
         slug,
@@ -101,8 +106,8 @@ export async function POST(req: Request) {
         price,
         accessDays: 365,
         thumbnail,
-        published: true,
-        instructorId: user.id,
+        published: body.published !== false,
+        instructorId: assignedInstructorId,
         modules: {
           create: [
             {
