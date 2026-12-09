@@ -91,7 +91,6 @@ export default async function LearnCoursePage({
     <LearningPlayer
       courseSlug={course.slug}
       courseTitle={course.title}
-      driveFolderId={course.driveFolderId}
       requireFinalQuiz={course.requireFinalQuiz}
       modules={playerModules}
       initialCompletedLessonIds={completedLessonIds}

@@ -14,7 +14,6 @@ import {
   ArrowLeft,
   Clock,
   ExternalLink,
-  HardDrive,
 } from "lucide-react";
 import { toVideoEmbedUrl, toPptEmbedUrl, toExcelEmbedUrl } from "@/lib/embeds";
 
@@ -172,7 +171,6 @@ type MediaTab = "video" | "ppt" | "excel" | "notes";
 export function LearningPlayer({
   courseSlug,
   courseTitle,
-  driveFolderId,
   requireFinalQuiz,
   modules,
   initialCompletedLessonIds,
@@ -184,7 +182,6 @@ export function LearningPlayer({
 }: {
   courseSlug: string;
   courseTitle: string;
-  driveFolderId: string | null;
   requireFinalQuiz: boolean;
   modules: PlayerModule[];
   initialCompletedLessonIds: string[];
@@ -332,22 +329,6 @@ export function LearningPlayer({
             <div className="progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
         </div>
-
-        {driveFolderId && (
-          <a
-            href={`https://drive.google.com/drive/folders/${driveFolderId}`}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-secondary btn-sm"
-            style={{ width: "100%", marginBottom: 20, justifyContent: "space-between" }}
-          >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <HardDrive size={15} strokeWidth={1.5} />
-              <span>Folder Drive Materi</span>
-            </span>
-            <ExternalLink size={14} strokeWidth={1.5} />
-          </a>
-        )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {modules.map((mod) => (
@@ -579,9 +560,7 @@ export function LearningPlayer({
                   <div className="surface-card" style={{ textAlign: "center", padding: "40px 24px" }}>
                     <p style={{ fontWeight: 500, marginBottom: 6 }}>Slide PPT belum ditautkan pada materi ini</p>
                     <p style={{ fontSize: "0.86rem", color: "var(--ink-muted)" }}>
-                      {driveFolderId
-                        ? "Anda dapat membuka kumpulan slide PPT langsung melalui tombol Folder Drive Materi di sidebar kiri."
-                        : "Admin dapat menambahkan link Google Slides / PDF PPT melalui Editor Kurikulum."}
+                      Admin dapat menambahkan link Google Slides / PDF PPT melalui Editor Kurikulum.
                     </p>
                   </div>
                 )}

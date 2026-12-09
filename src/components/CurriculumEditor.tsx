@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PlusCircle, Trash2, Save } from "lucide-react";
+import { PlusCircle, Trash2, Save, ShieldCheck } from "lucide-react";
 
 type EditorCourse = {
   id: string;
@@ -51,6 +51,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  const [lockingDrive, setLockingDrive] = useState(false);
 
   // Course settings
   const [title, setTitle] = useState(course.title);
@@ -112,6 +113,27 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleLockDriveFiles() {
+    setLockingDrive(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const res = await fetch(`/api/admin/courses/${course.id}/lock-drive`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || "Gagal mengunci file Google Drive.");
+      } else {
+        setStatusMsg(
+          data.message || "Seluruh file di folder Drive berhasil dikunci anti-download/anti-copy."
+        );
+      }
+    } finally {
+      setLockingDrive(false);
     }
   }
 
@@ -296,7 +318,7 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
             onChange={(e) => setDriveFolderId(e.target.value)}
           />
           <span style={{ fontSize: "0.76rem", color: "var(--ink-muted)", display: "block", marginTop: 4 }}>
-            Peserta yang sudah lunas (PAID / Voucher 100%) otomatis diberi akses Viewer ke folder Drive ini. Pastikan folder sudah di-share ke Service Account sebagai Editor.
+            Peserta yang sudah lunas (PAID / Voucher 100%) otomatis diberi akses Viewer ke folder Drive ini agar embed Video/PPT privat tetap bisa diputar. Seluruh file di dalamnya juga otomatis dikunci anti-download, print, dan copy. Pastikan folder sudah di-share ke Service Account sebagai Editor.
           </span>
         </div>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "0.86rem", marginBottom: 16 }}>
@@ -307,11 +329,22 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
           />
           <span>Wajibkan Ujian Akhir (jika dimatikan, E-Sertifikat langsung terbit saat Video &amp; PPT selesai 100%)</span>
         </label>
-        <div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
             <Save size={16} strokeWidth={1.5} />
             <span>Simpan perubahan</span>
           </button>
+          {course.driveFolderId && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={lockingDrive || saving}
+              onClick={handleLockDriveFiles}
+            >
+              <ShieldCheck size={16} strokeWidth={1.5} />
+              <span>{lockingDrive ? "Mengunci file Drive..." : "Kunci Anti-Download & Copy Drive"}</span>
+            </button>
+          )}
         </div>
       </form>
 

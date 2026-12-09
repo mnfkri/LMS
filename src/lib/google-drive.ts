@@ -121,12 +121,125 @@ export async function grantDriveFolderViewer(
       };
     }
 
+    // Best-effort: auto-lock files inside folder against viewer download/print/copy
+    await lockDriveFolderFiles(folderId).catch((err) => {
+      console.warn("Auto-lock Drive folder warning:", err);
+    });
+
     return { ok: true, permissionId: String(data.id || "") };
   } catch (err) {
     console.error("Grant Drive Viewer error:", err);
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Gagal memberikan akses Google Drive.",
+    };
+  }
+}
+
+export async function lockDriveFolderFiles(
+  folderIdOrUrl: string | null | undefined
+): Promise<{ ok: boolean; lockedCount: number; alreadyLockedCount: number; skipped?: boolean; error?: string }> {
+  const rootFolderId = extractDriveFolderId(folderIdOrUrl);
+  if (!rootFolderId) {
+    return {
+      ok: false,
+      lockedCount: 0,
+      alreadyLockedCount: 0,
+      skipped: true,
+      error: "Folder ID Google Drive belum diatur pada kursus ini.",
+    };
+  }
+
+  if (!isGoogleDriveConfigured()) {
+    return {
+      ok: false,
+      lockedCount: 0,
+      alreadyLockedCount: 0,
+      skipped: true,
+      error: "GOOGLE_SERVICE_ACCOUNT_EMAIL / PRIVATE_KEY belum diatur di Environment Variables.",
+    };
+  }
+
+  try {
+    const accessToken = await getServiceAccountAccessToken();
+    const visitedFolders = new Set<string>();
+    const queue: Array<{ id: string; depth: number }> = [{ id: rootFolderId, depth: 0 }];
+    let lockedCount = 0;
+    let alreadyLockedCount = 0;
+
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      if (visitedFolders.has(current.id) || current.depth > 3) continue;
+      visitedFolders.add(current.id);
+
+      const query = `'${current.id.replace(/'/g, "\\'")}' in parents and trashed = false`;
+      const listRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=${encodeURIComponent(
+          "files(id,name,mimeType,copyRequiresWriterPermission)"
+        )}&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }
+      );
+
+      if (!listRes.ok) {
+        const errData = await listRes.json().catch(() => ({}));
+        return {
+          ok: false,
+          lockedCount,
+          alreadyLockedCount,
+          error: errData?.error?.message || `Gagal membaca isi folder Drive (${listRes.status})`,
+        };
+      }
+
+      const listData = (await listRes.json()) as {
+        files?: Array<{
+          id: string;
+          name?: string;
+          mimeType?: string;
+          copyRequiresWriterPermission?: boolean;
+        }>;
+      };
+
+      for (const file of listData.files || []) {
+        if (file.mimeType === "application/vnd.google-apps.folder") {
+          queue.push({ id: file.id, depth: current.depth + 1 });
+          continue;
+        }
+
+        if (file.copyRequiresWriterPermission === true) {
+          alreadyLockedCount += 1;
+          continue;
+        }
+
+        const patchRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?supportsAllDrives=true`,
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ copyRequiresWriterPermission: true }),
+          }
+        );
+
+        if (patchRes.ok) {
+          lockedCount += 1;
+        } else {
+          console.warn(`Gagal mengunci file Drive ${file.name || file.id}:`, patchRes.status);
+        }
+      }
+    }
+
+    return { ok: true, lockedCount, alreadyLockedCount };
+  } catch (err) {
+    console.error("Lock Drive folder files error:", err);
+    return {
+      ok: false,
+      lockedCount: 0,
+      alreadyLockedCount: 0,
+      error: err instanceof Error ? err.message : "Gagal mengunci file Google Drive.",
     };
   }
 }

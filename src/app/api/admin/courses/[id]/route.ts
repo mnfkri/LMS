@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { extractDriveFolderId } from "@/lib/google-drive";
+import { extractDriveFolderId, lockDriveFolderFiles } from "@/lib/google-drive";
 
 export async function PATCH(
   req: Request,
@@ -44,6 +44,12 @@ export async function PATCH(
         published: typeof body.published === "boolean" ? body.published : undefined,
       },
     });
+
+    if (updated.driveFolderId && body.driveFolderId !== undefined) {
+      await lockDriveFolderFiles(updated.driveFolderId).catch((err) => {
+        console.warn("Auto-lock Drive on course save warning:", err);
+      });
+    }
 
     return NextResponse.json({ course: updated });
   } catch (err) {
