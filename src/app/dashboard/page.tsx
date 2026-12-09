@@ -59,14 +59,14 @@ export default async function DashboardPage() {
         <div className="container">
           <div className="section-header">
             <div>
-              <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
-                Portal Peserta LMS · {AUDIENCE_LABELS[user.segment] || user.segment}
+              <p className="hero-eyebrow" style={{ marginBottom: 8 }}>
+                {user.name} · {AUDIENCE_LABELS[user.segment] || user.segment}
               </p>
-              <h1 className="section-title">Halo, {user.name}</h1>
+              <h1 className="section-title">Kelas &amp; progres belajar</h1>
               <p className="section-subtitle">
                 {user.organization
-                  ? `${user.organization} · Pelatihan yang sudah dibeli otomatis terbuka di bawah ini.`
-                  : "Pelatihan yang sudah dibeli otomatis terbuka di bawah ini."}
+                  ? `${user.organization} · Daftar pelatihan aktif, riwayat pesanan, dan e-sertifikat`
+                  : "Daftar pelatihan aktif, riwayat pesanan, dan e-sertifikat"}
               </p>
             </div>
             <Link href="/lms" className="btn btn-primary btn-sm">

@@ -429,12 +429,10 @@ export function LearningPlayer({
             <div key={mod.id}>
               <div
                 style={{
-                  fontSize: "0.73rem",
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.06em",
+                  fontSize: "0.78rem",
+                  fontWeight: 500,
                   color: "var(--ink-muted)",
-                  marginBottom: 6,
+                  marginBottom: 8,
                 }}
               >
                 Modul {mod.order} · {mod.title}

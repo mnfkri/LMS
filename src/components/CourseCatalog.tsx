@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { Search, Clock, BookOpen, ArrowRight, CheckCircle2, Lock, Unlock } from "lucide-react";
+import { Search, Clock, BookOpen, ArrowRight } from "lucide-react";
 import { AUDIENCE_LABELS, LEVEL_LABELS, formatRupiah } from "@/lib/format";
 
 export type CatalogCourse = {
@@ -25,7 +25,7 @@ export type CatalogCourse = {
 };
 
 const AUDIENCES = [
-  { key: "ALL", label: "Semua Program" },
+  { key: "ALL", label: "Semua program" },
   { key: "UMUM", label: "Umum" },
   { key: "MAHASISWA", label: "Mahasiswa" },
   { key: "KORPORAT", label: "Korporat" },
@@ -73,12 +73,12 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
 
         <div className="filter-controls">
           <div className="search-input-wrap">
-            <Search size={16} />
+            <Search size={16} strokeWidth={1.5} />
             <input
               id="catalog-search"
               type="search"
               className="input"
-              placeholder="Cari WMI, WPPE, WAPERD, saham..."
+              placeholder="Cari program atau kode"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -87,12 +87,12 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
           <select
             id="catalog-level-filter"
             className="select"
-            style={{ width: "auto", minWidth: 150 }}
+            style={{ width: "auto", minWidth: 148 }}
             value={level}
             onChange={(e) => setLevel(e.target.value)}
             aria-label="Filter tingkat kesulitan"
           >
-            <option value="ALL">Semua Level</option>
+            <option value="ALL">Semua level</option>
             <option value="PEMULA">Pemula</option>
             <option value="MENENGAH">Menengah</option>
             <option value="LANJUTAN">Lanjutan</option>
@@ -102,8 +102,8 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
 
       {filtered.length === 0 ? (
         <div className="surface-card" style={{ textAlign: "center", padding: "48px 24px" }}>
-          <p style={{ fontWeight: 600, marginBottom: 6 }}>
-            Tidak ada program yang sesuai dengan filter Anda.
+          <p style={{ fontWeight: 500, marginBottom: 12 }}>
+            Tidak ada program yang sesuai filter
           </p>
           <button
             type="button"
@@ -114,7 +114,7 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
               setQuery("");
             }}
           >
-            Reset Filter
+            Reset filter
           </button>
         </div>
       ) : (
@@ -132,28 +132,21 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
                 </div>
                 <div className="course-body">
                   <div className="course-tags">
-                    {course.code && <span className="badge badge-gold">{course.code}</span>}
-                    <span className="badge badge-navy">
-                      {AUDIENCE_LABELS[course.audience] || course.audience}
+                    <span className="course-meta-line">
+                      {course.code && <span className="course-code-mono">{course.code}</span>}
+                      {course.code && <span>·</span>}
+                      <span>{AUDIENCE_LABELS[course.audience] || course.audience}</span>
+                      <span>·</span>
+                      <span>{LEVEL_LABELS[course.level] || course.level}</span>
                     </span>
-                    <span className="badge badge-neutral">
-                      {LEVEL_LABELS[course.level] || course.level}
-                    </span>
+
                     {isUnlocked ? (
                       <span className="badge badge-emerald">
-                        {course.userProgressPct === 100 ? (
-                          <><CheckCircle2 size={12} /> Lulus</>
-                        ) : (
-                          <><Unlock size={12} /> Terbuka</>
-                        )}
+                        {course.userProgressPct === 100 ? "Lulus" : "Terbuka"}
                       </span>
                     ) : course.hasPendingOrder ? (
-                      <span className="badge badge-gold">Menunggu Konfirmasi</span>
-                    ) : (
-                      <span className="badge badge-neutral">
-                        <Lock size={11} /> Terkunci
-                      </span>
-                    )}
+                      <span className="badge badge-gold">Menunggu konfirmasi</span>
+                    ) : null}
                   </div>
 
                   <h3 className="course-title">{course.title}</h3>
@@ -161,16 +154,17 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
 
                   <div className="course-meta-row">
                     <span className="course-meta-item">
-                      <Clock size={14} /> {course.durationHours} jam
+                      <Clock size={16} strokeWidth={1.5} /> {course.durationHours} jam
                     </span>
                     <span className="course-meta-item">
-                      <BookOpen size={14} /> {course.lessonCount} materi
+                      <BookOpen size={16} strokeWidth={1.5} /> {course.lessonCount} materi
                     </span>
                     <span
+                      className="tabular"
                       style={{
                         fontFamily: "var(--font-mono)",
-                        fontWeight: 700,
-                        color: "var(--brand-navy)",
+                        fontWeight: 500,
+                        color: "var(--ink-primary)",
                         fontSize: "0.86rem",
                       }}
                     >
@@ -179,20 +173,20 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
                   </div>
 
                   {isUnlocked && (
-                    <div style={{ marginBottom: 14 }}>
+                    <div style={{ marginBottom: 16 }}>
                       <div
                         style={{
                           display: "flex",
                           justifyContent: "space-between",
-                          fontSize: "0.78rem",
+                          fontSize: "0.8rem",
                           color: "var(--ink-secondary)",
-                          marginBottom: 5,
+                          marginBottom: 6,
                         }}
                       >
-                        <span>Progres Belajar</span>
-                        <strong style={{ fontFamily: "var(--font-mono)" }}>
+                        <span>Progres belajar</span>
+                        <span className="tabular" style={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
                           {course.userProgressPct}%
-                        </strong>
+                        </span>
                       </div>
                       <div className="progress-track">
                         <div
@@ -206,11 +200,11 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
                   <Link
                     href={isUnlocked ? `/learn/${course.slug}` : `/courses/${course.slug}`}
                     id={`course-cta-${course.slug}`}
-                    className={`btn ${isUnlocked ? "btn-emerald" : "btn-primary"}`}
+                    className={`btn ${isUnlocked ? "btn-primary" : "btn-secondary"}`}
                     style={{ width: "100%" }}
                   >
-                    <span>{isUnlocked ? "Masuk Ruang Belajar" : "Lihat Silabus & Beli"}</span>
-                    <ArrowRight size={16} />
+                    <span>{isUnlocked ? "Lanjutkan belajar" : "Lihat silabus & beli"}</span>
+                    <ArrowRight size={16} strokeWidth={1.5} />
                   </Link>
                 </div>
               </article>

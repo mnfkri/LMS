@@ -31,15 +31,15 @@ export function Navbar({ user }: { user: SessionUser | null }) {
             src="/images/logo-mark.png"
             alt="Logo Absolfin"
             style={{
-              width: 38,
-              height: 38,
+              width: 32,
+              height: 32,
               objectFit: "contain",
-              borderRadius: 8,
+              borderRadius: 6,
             }}
           />
           <span className="brand-text-group">
             <span className="brand-name">Absolfin</span>
-            <span className="brand-sub">Absolute Finance · LMS</span>
+            <span className="brand-sub">Pelatihan &amp; LMS Pasar Modal</span>
           </span>
         </Link>
 
@@ -97,7 +97,7 @@ export function Navbar({ user }: { user: SessionUser | null }) {
             <>
               <Link href="/dashboard" className="user-pill" id="nav-user-profile">
                 <span className="user-avatar">{initials}</span>
-                <span style={{ fontWeight: 600 }}>{user.name.split(" ")[0]}</span>
+                <span style={{ fontWeight: 500 }}>{user.name.split(" ")[0]}</span>
                 <span className="user-role-tag">{ROLE_LABELS[user.role] || user.role}</span>
               </Link>
               <button
@@ -107,17 +107,17 @@ export function Navbar({ user }: { user: SessionUser | null }) {
                 id="btn-logout"
                 title="Keluar"
               >
-                <LogOut size={16} />
+                <LogOut size={16} strokeWidth={1.5} />
                 <span>Keluar</span>
               </button>
             </>
           ) : (
             <>
-              <Link href="/login" className="btn btn-ghost btn-sm" id="nav-login">
-                Masuk LMS
+              <Link href="/login" className="nav-text-link" id="nav-login">
+                Masuk
               </Link>
               <Link href="/register" className="btn btn-primary btn-sm" id="nav-register">
-                Daftar Akun
+                Daftar akun
               </Link>
             </>
           )}

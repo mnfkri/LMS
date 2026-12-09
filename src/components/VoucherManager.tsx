@@ -45,7 +45,7 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
       if (!res.ok) {
         setError(data.error || "Gagal membuat voucher.");
       } else {
-        setSuccess(`Kode voucher ${data.voucher.code} berhasil dibuat!`);
+        setSuccess(`Kode voucher ${data.voucher.code} berhasil dibuat.`);
         setCode("");
         setDescription("");
         router.refresh();

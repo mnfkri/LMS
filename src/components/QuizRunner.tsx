@@ -139,10 +139,10 @@ export function QuizRunner({
                 ) : (
                   <XCircle size={22} color="var(--danger)" />
                 )}
-                <h2 style={{ fontSize: "1.25rem" }}>
+                <h2 style={{ fontSize: "1.2rem", fontWeight: 500 }}>
                   {result.passed
-                    ? "Selamat! Anda Lulus Ujian Sertifikasi"
-                    : "Belum Mencapai Nilai Kelulusan"}
+                    ? "Lulus ujian sertifikasi"
+                    : "Belum mencapai nilai kelulusan"}
                 </h2>
               </div>
               <p style={{ fontSize: "0.92rem", color: "var(--ink-primary)" }}>
