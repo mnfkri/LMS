@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { computeCourseProgression } from "@/lib/progression";
 
 export async function POST(req: Request) {
   try {
@@ -20,7 +21,13 @@ export async function POST(req: Request) {
           include: {
             course: {
               include: {
-                modules: { include: { lessons: { select: { id: true } } } },
+                modules: {
+                  orderBy: { order: "asc" },
+                  include: {
+                    lessons: { orderBy: { order: "asc" }, select: { id: true, order: true, title: true } },
+                    moduleQuiz: { select: { id: true, title: true } },
+                  },
+                },
               },
             },
           },
@@ -33,13 +40,54 @@ export async function POST(req: Request) {
     }
 
     const course = lesson.module.course;
+    const isStaff = user.role === "ADMIN" || user.role === "INSTRUCTOR";
 
-    // Ensure enrollment exists
-    await prisma.enrollment.upsert({
+    const enrollment = await prisma.enrollment.findUnique({
       where: { userId_courseId: { userId: user.id, courseId: course.id } },
-      update: {},
-      create: { userId: user.id, courseId: course.id, progressPct: 0 },
     });
+
+    if (!enrollment && !isStaff) {
+      return NextResponse.json(
+        { error: "Anda belum membeli pelatihan ini." },
+        { status: 403 }
+      );
+    }
+
+    const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    const allModuleQuizIds = course.modules
+      .map((m) => m.moduleQuiz?.id)
+      .filter(Boolean) as string[];
+
+    const [existingProgress, passedModuleAttempts] = await Promise.all([
+      prisma.lessonProgress.findMany({
+        where: { userId: user.id, lessonId: { in: allLessonIds }, completed: true },
+        select: { lessonId: true },
+      }),
+      allModuleQuizIds.length > 0
+        ? prisma.moduleQuizAttempt.findMany({
+            where: { userId: user.id, moduleQuizId: { in: allModuleQuizIds }, passed: true },
+            select: { moduleQuizId: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const completedSet = new Set(existingProgress.map((p) => p.lessonId));
+    const passedQuizSet = new Set(passedModuleAttempts.map((a) => a.moduleQuizId));
+
+    // Strict sequential check before marking complete
+    const currentProg = computeCourseProgression(
+      course.modules,
+      completedSet,
+      passedQuizSet,
+      isStaff
+    );
+
+    if (!currentProg.unlockedLessonIds.includes(lessonId)) {
+      return NextResponse.json(
+        { error: "Materi masih terkunci. Selesaikan materi atau kuis modul sebelumnya terlebih dahulu." },
+        { status: 403 }
+      );
+    }
 
     await prisma.lessonProgress.upsert({
       where: { userId_lessonId: { userId: user.id, lessonId } },
@@ -55,31 +103,30 @@ export async function POST(req: Request) {
       },
     });
 
-    const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
-    const completedCount = await prisma.lessonProgress.count({
-      where: {
-        userId: user.id,
-        lessonId: { in: allLessonIds },
-        completed: true,
-      },
-    });
+    if (completed) completedSet.add(lessonId);
+    else completedSet.delete(lessonId);
 
-    const progressPct =
-      allLessonIds.length > 0
-        ? Math.round((completedCount / allLessonIds.length) * 100)
-        : 0;
+    const nextProg = computeCourseProgression(
+      course.modules,
+      completedSet,
+      passedQuizSet,
+      isStaff
+    );
 
-    await prisma.enrollment.update({
-      where: { userId_courseId: { userId: user.id, courseId: course.id } },
-      data: { progressPct },
-    });
+    if (enrollment) {
+      await prisma.enrollment.update({
+        where: { userId_courseId: { userId: user.id, courseId: course.id } },
+        data: { progressPct: nextProg.overallProgressPct },
+      });
+    }
 
     return NextResponse.json({
       lessonId,
       completed,
-      progressPct,
-      completedCount,
-      totalLessons: allLessonIds.length,
+      progressPct: nextProg.overallProgressPct,
+      unlockedLessonIds: nextProg.unlockedLessonIds,
+      unlockedModuleQuizIds: nextProg.unlockedModuleQuizIds,
+      finalQuizUnlocked: nextProg.finalQuizUnlocked,
     });
   } catch (err) {
     console.error("Progress update error:", err);

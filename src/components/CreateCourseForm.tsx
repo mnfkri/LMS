@@ -12,15 +12,19 @@ export function CreateCourseForm() {
   const [success, setSuccess] = useState("");
 
   const [title, setTitle] = useState("");
+  const [code, setCode] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [description, setDescription] = useState("");
   const [audience, setAudience] = useState("UMUM");
   const [level, setLevel] = useState("PEMULA");
-  const [category, setCategory] = useState("Pasar Modal");
-  const [durationHours, setDurationHours] = useState(4);
+  const [category, setCategory] = useState("Sertifikasi Profesi OJK");
+  const [durationHours, setDurationHours] = useState(8);
+  const [price, setPrice] = useState(1500000);
   const [thumbnail, setThumbnail] = useState("/images/course-pasar-modal.jpg");
   const [moduleTitle, setModuleTitle] = useState("Modul 1: Pengantar & Konsep Inti");
-  const [lessonTitle, setLessonTitle] = useState("Memahami Kerangka Dasar Materi");
+  const [lessonTitle, setLessonTitle] = useState("Materi Pembuka & Kerangka Regulasi");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [pptUrl, setPptUrl] = useState("");
   const [lessonContent, setLessonContent] = useState(
     "### Ringkasan Materi\nTuliskan pembahasan utama, contoh emiten BEI, dan poin penting yang perlu dipahami peserta."
   );
@@ -36,15 +40,19 @@ export function CreateCourseForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
+          code,
           subtitle,
           description,
           audience,
           level,
           category,
           durationHours: Number(durationHours),
+          price: Number(price),
           thumbnail,
           moduleTitle,
           lessonTitle,
+          videoUrl,
+          pptUrl,
           lessonContent,
         }),
       });
@@ -52,10 +60,13 @@ export function CreateCourseForm() {
       if (!res.ok) {
         setError(data.error || "Gagal membuat kursus.");
       } else {
-        setSuccess(`Kursus "${data.course.title}" berhasil diterbitkan ke katalog.`);
+        setSuccess(`Pelatihan "${data.course.title}" berhasil diterbitkan ke katalog.`);
         setTitle("");
+        setCode("");
         setSubtitle("");
         setDescription("");
+        setVideoUrl("");
+        setPptUrl("");
         router.refresh();
       }
     } catch {
@@ -77,9 +88,9 @@ export function CreateCourseForm() {
         }}
       >
         <div>
-          <h2 style={{ fontSize: "1.15rem", marginBottom: 2 }}>Studio Pembuatan Kursus</h2>
+          <h2 style={{ fontSize: "1.15rem", marginBottom: 2 }}>Studio Pembuatan Pelatihan</h2>
           <p style={{ fontSize: "0.86rem", color: "var(--ink-secondary)" }}>
-            Tambahkan program pelatihan pasar modal baru lengkap dengan modul pembuka dan ujian akhir.
+            Tambahkan program pelatihan baru lengkap dengan Harga (Rp), Link Video YouTube/Vimeo, Link Slide PPT, dan Mini-Quiz.
           </p>
         </div>
         <button
@@ -89,7 +100,7 @@ export function CreateCourseForm() {
           onClick={() => setOpen((v) => !v)}
         >
           <PlusCircle size={16} />
-          <span>{open ? "Tutup Form" : "Buat Kursus Baru"}</span>
+          <span>{open ? "Tutup Form" : "Buat Pelatihan Baru"}</span>
         </button>
       </div>
 
@@ -101,19 +112,43 @@ export function CreateCourseForm() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
               gap: 14,
             }}
           >
             <div className="form-group">
-              <label htmlFor="c-title" className="form-label">Judul Kursus</label>
+              <label htmlFor="c-title" className="form-label">Judul Pelatihan</label>
               <input
                 id="c-title"
                 className="input"
                 required
-                placeholder="Contoh: Analisis Teknikal & Price Action Saham"
+                placeholder="Contoh: Sertifikasi WPEE — Penjamin Emisi Efek"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="c-code" className="form-label">Kode Program</label>
+              <input
+                id="c-code"
+                className="input"
+                placeholder="Mis. WPEE / BOND-PRO"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="c-price" className="form-label">Harga (Rp)</label>
+              <input
+                id="c-price"
+                type="number"
+                min={0}
+                step={50000}
+                className="input"
+                value={price}
+                onChange={(e) => setPrice(Number(e.target.value))}
               />
             </div>
 
@@ -143,7 +178,7 @@ export function CreateCourseForm() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="c-level" className="form-label">Tingkat Kesulitan</label>
+              <label htmlFor="c-level" className="form-label">Level</label>
               <select
                 id="c-level"
                 className="select"
@@ -162,7 +197,7 @@ export function CreateCourseForm() {
                 id="c-duration"
                 type="number"
                 min={1}
-                max={40}
+                max={60}
                 className="input"
                 value={durationHours}
                 onChange={(e) => setDurationHours(Number(e.target.value))}
@@ -190,7 +225,7 @@ export function CreateCourseForm() {
               id="c-subtitle"
               className="input"
               required
-              placeholder="1 kalimat ringkasan manfaat kursus untuk kartu katalog"
+              placeholder="1 kalimat ringkasan manfaat pelatihan"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
             />
@@ -203,19 +238,12 @@ export function CreateCourseForm() {
               className="textarea"
               rows={3}
               required
-              placeholder="Jelaskan cakupan kurikulum dan capaian pembelajaran peserta..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-              gap: 14,
-            }}
-          >
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
             <div className="form-group">
               <label htmlFor="c-mod" className="form-label">Judul Modul Awal</label>
               <input
@@ -236,14 +264,34 @@ export function CreateCourseForm() {
                 onChange={(e) => setLessonTitle(e.target.value)}
               />
             </div>
+            <div className="form-group">
+              <label htmlFor="c-vid" className="form-label">Link Video (YouTube/Vimeo)</label>
+              <input
+                id="c-vid"
+                className="input"
+                placeholder="https://www.youtube.com/watch?v=..."
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="c-ppt" className="form-label">Link Slide PPT (Google Slides / PDF)</label>
+              <input
+                id="c-ppt"
+                className="input"
+                placeholder="https://docs.google.com/presentation/d/..."
+                value={pptUrl}
+                onChange={(e) => setPptUrl(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="form-group">
-            <label htmlFor="c-content" className="form-label">Isi Materi Awal</label>
+            <label htmlFor="c-content" className="form-label">Ringkasan Materi Awal</label>
             <textarea
               id="c-content"
               className="textarea"
-              rows={4}
+              rows={3}
               required
               value={lessonContent}
               onChange={(e) => setLessonContent(e.target.value)}
@@ -256,7 +304,7 @@ export function CreateCourseForm() {
             className="btn btn-emerald"
             disabled={loading}
           >
-            <span>{loading ? "Menerbitkan..." : "Terbitkan Kursus ke Katalog"}</span>
+            <span>{loading ? "Menerbitkan..." : "Terbitkan Pelatihan ke Katalog"}</span>
           </button>
         </form>
       )}

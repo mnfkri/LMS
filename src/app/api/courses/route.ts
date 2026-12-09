@@ -47,6 +47,7 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const title = String(body.title || "").trim();
+    const code = body.code ? String(body.code).trim().toUpperCase() : null;
     const subtitle = String(body.subtitle || "").trim();
     const description = String(body.description || "").trim();
     const level = ["PEMULA", "MENENGAH", "LANJUTAN"].includes(body.level)
@@ -55,8 +56,9 @@ export async function POST(req: Request) {
     const audience = ["UMUM", "MAHASISWA", "KORPORAT"].includes(body.audience)
       ? body.audience
       : "UMUM";
-    const category = String(body.category || "Pasar Modal").trim();
-    const durationHours = Math.max(1, Number(body.durationHours) || 3);
+    const category = String(body.category || "Sertifikasi Profesi OJK").trim();
+    const durationHours = Math.max(1, Number(body.durationHours) || 6);
+    const price = Math.max(0, Number(body.price) || 0);
     const thumbnail =
       body.thumbnail && String(body.thumbnail).startsWith("/images/")
         ? String(body.thumbnail)
@@ -81,10 +83,14 @@ export async function POST(req: Request) {
       body.lessonContent ||
         "### Ringkasan Materi\nMateri ini memperkenalkan konsep utama pasar modal yang menjadi fondasi modul berikutnya."
     ).trim();
+    const videoUrl = body.videoUrl ? String(body.videoUrl).trim() : null;
+    const pptUrl = body.pptUrl ? String(body.pptUrl).trim() : null;
+    const minWatchSec = Math.max(0, Number(body.minWatchSec) || 10);
 
     const course = await prisma.course.create({
       data: {
         slug,
+        code,
         title,
         subtitle,
         description,
@@ -92,6 +98,8 @@ export async function POST(req: Request) {
         audience,
         category,
         durationHours,
+        price,
+        accessDays: 365,
         thumbnail,
         published: true,
         instructorId: user.id,
@@ -106,11 +114,36 @@ export async function POST(req: Request) {
                   {
                     order: 1,
                     title: lessonTitle,
-                    type: "ARTICLE",
+                    type: videoUrl ? "VIDEO" : pptUrl ? "PPT" : "ARTICLE",
                     durationMin: 15,
+                    minWatchSec,
                     content: lessonContent,
+                    videoUrl,
+                    pptUrl,
                   },
                 ],
+              },
+              moduleQuiz: {
+                create: {
+                  title: `Mini-Quiz Modul 1: ${moduleTitle}`,
+                  passingScore: 70,
+                  questions: {
+                    create: [
+                      {
+                        order: 1,
+                        prompt: `Manakah prinsip utama dalam program "${title}"?`,
+                        optionsJson: JSON.stringify([
+                          "Mengutamakan analisis objektif, regulasi OJK, dan manajemen risiko",
+                          "Mengabaikan prinsip kepatuhan pasar modal",
+                          "Bertransaksi tanpa riset fundamental",
+                          "Menjanjikan imbal hasil pasti tanpa risiko",
+                        ]),
+                        correctIndex: 0,
+                        explanation: "Setiap profesional dan investor pasar modal wajib mengedepankan analisis objektif serta kepatuhan regulasi.",
+                      },
+                    ],
+                  },
+                },
               },
             },
           ],
@@ -124,22 +157,15 @@ export async function POST(req: Request) {
               create: [
                 {
                   order: 1,
-                  prompt:
-                    body.quizPrompt ||
-                    `Apa tujuan utama mempelajari materi dalam kursus "${title}"?`,
-                  optionsJson: JSON.stringify(
-                    Array.isArray(body.quizOptions) && body.quizOptions.length >= 2
-                      ? body.quizOptions
-                      : [
-                          "Meningkatkan literasi & pengambilan keputusan berbasis analisis di pasar modal",
-                          "Mengabaikan manajemen risiko investasi",
-                          "Bertransaksi tanpa memahami regulasi OJK",
-                          "Mengikuti rumor pasar tanpa riset",
-                        ]
-                  ),
-                  correctIndex: Number(body.quizCorrectIndex) || 0,
+                  prompt: `Apa tujuan utama mempelajari materi dalam kursus "${title}"?`,
+                  optionsJson: JSON.stringify([
+                    "Meningkatkan kompetensi & pengambilan keputusan berbasis analisis di pasar modal",
+                    "Mengabaikan manajemen risiko investasi",
+                    "Bertransaksi tanpa memahami regulasi OJK",
+                    "Mengikuti rumor pasar tanpa riset",
+                  ]),
+                  correctIndex: 0,
                   explanation:
-                    body.quizExplanation ||
                     "Keputusan di pasar modal harus selalu berlandaskan analisis objektif, literasi regulasi, dan manajemen risiko.",
                 },
               ],

@@ -1,0 +1,88 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { prisma } from "@/lib/prisma";
+import { createSession } from "@/lib/auth";
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const origin = process.env.APP_URL || url.origin;
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+
+  const cookieStore = await cookies();
+  const savedState = cookieStore.get("absolfin_oauth_state")?.value;
+  cookieStore.delete("absolfin_oauth_state");
+
+  if (!code || !state || !savedState || state !== savedState) {
+    return NextResponse.redirect(new URL("/login?error=google_state_invalid", origin));
+  }
+
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    return NextResponse.redirect(new URL("/login?error=google_not_configured", origin));
+  }
+
+  try {
+    const redirectUri = `${origin.replace(/\/$/, "")}/api/auth/google/callback`;
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code",
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      return NextResponse.redirect(new URL("/login?error=google_token_failed", origin));
+    }
+
+    const tokens = await tokenRes.json();
+    const profileRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+    });
+
+    if (!profileRes.ok) {
+      return NextResponse.redirect(new URL("/login?error=google_profile_failed", origin));
+    }
+
+    const profile = await profileRes.json();
+    const email = String(profile.email || "").toLowerCase().trim();
+    const googleId = String(profile.sub || "");
+    const name = String(profile.name || email.split("@")[0] || "Peserta Absolfin");
+    const avatarUrl = profile.picture ? String(profile.picture) : null;
+
+    if (!email) {
+      return NextResponse.redirect(new URL("/login?error=google_no_email", origin));
+    }
+
+    let user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          name,
+          email,
+          googleId,
+          avatarUrl,
+          role: "STUDENT",
+          segment: "UMUM",
+        },
+      });
+    } else if (!user.googleId || (avatarUrl && user.avatarUrl !== avatarUrl)) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { googleId: user.googleId || googleId, avatarUrl: avatarUrl || user.avatarUrl },
+      });
+    }
+
+    await createSession(user.id);
+    return NextResponse.redirect(new URL("/dashboard", origin));
+  } catch (err) {
+    console.error("Google OAuth callback error:", err);
+    return NextResponse.redirect(new URL("/login?error=google_failed", origin));
+  }
+}

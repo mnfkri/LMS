@@ -8,22 +8,26 @@ datasource db {
 }
 
 model User {
-  id             String           @id @default(cuid())
-  name           String
-  email          String           @unique
-  passwordHash   String
-  role           String           @default("STUDENT") // STUDENT | INSTRUCTOR | ADMIN
-  segment        String           @default("UMUM") // UMUM | MAHASISWA | KORPORAT
-  organization   String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id                 String              @id @default(cuid())
+  name               String
+  email              String              @unique
+  passwordHash       String?
+  googleId           String?             @unique
+  avatarUrl          String?
+  role               String              @default("STUDENT") // STUDENT | INSTRUCTOR | ADMIN
+  segment            String              @default("UMUM") // UMUM | MAHASISWA | KORPORAT
+  organization       String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
 
-  sessions       Session[]
-  coursesTaught  Course[]         @relation("CourseInstructor")
-  enrollments    Enrollment[]
-  lessonProgress LessonProgress[]
-  quizAttempts   QuizAttempt[]
-  certificates   Certificate[]
+  sessions           Session[]
+  coursesTaught      Course[]            @relation("CourseInstructor")
+  enrollments        Enrollment[]
+  orders             Order[]
+  lessonProgress     LessonProgress[]
+  moduleQuizAttempts ModuleQuizAttempt[]
+  quizAttempts       QuizAttempt[]
+  certificates       Certificate[]
 }
 
 model Session {
@@ -36,36 +40,76 @@ model Session {
 }
 
 model Course {
-  id            String        @id @default(cuid())
-  slug          String        @unique
-  title         String
-  subtitle      String
-  description   String
-  level         String        @default("PEMULA") // PEMULA | MENENGAH | LANJUTAN
-  audience      String        @default("UMUM") // UMUM | MAHASISWA | KORPORAT
-  category      String
-  durationHours Int           @default(4)
-  thumbnail     String
-  published     Boolean       @default(true)
-  instructorId  String
-  instructor    User          @relation("CourseInstructor", fields: [instructorId], references: [id])
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id               String        @id @default(cuid())
+  slug             String        @unique
+  code             String?
+  title            String
+  subtitle         String
+  description      String
+  level            String        @default("PEMULA") // PEMULA | MENENGAH | LANJUTAN
+  audience         String        @default("UMUM") // UMUM | MAHASISWA | KORPORAT
+  category         String
+  durationHours    Int           @default(10)
+  price            Int           @default(0)
+  pricingTiersJson String?
+  accessDays       Int           @default(365)
+  thumbnail        String
+  published        Boolean       @default(true)
+  instructorId     String
+  instructor       User          @relation("CourseInstructor", fields: [instructorId], references: [id])
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
-  modules       Module[]
-  quiz          Quiz?
-  enrollments   Enrollment[]
-  certificates  Certificate[]
+  modules          Module[]
+  quiz             Quiz?
+  enrollments      Enrollment[]
+  orders           Order[]
+  vouchers         Voucher[]
+  certificates     Certificate[]
+}
+
+model Order {
+  id             String    @id @default(cuid())
+  invoiceNo      String    @unique
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId       String
+  course         Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tierLabel      String    @default("Reguler")
+  baseAmount     Int
+  discountAmount Int       @default(0)
+  finalAmount    Int
+  voucherCode    String?
+  status         String    @default("PENDING") // PENDING | PAID | CANCELLED
+  paymentMethod  String    @default("TRANSFER_MANUAL") // TRANSFER_MANUAL | DEMO_INSTANT | VOUCHER_100
+  paymentNote    String?
+  paidAt         DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+model Voucher {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  description     String
+  discountPercent Int       @default(100) // 1 - 100
+  maxUses         Int       @default(50)
+  usedCount       Int       @default(0)
+  courseId        String?
+  course          Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  active          Boolean   @default(true)
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
 }
 
 model Module {
-  id          String   @id @default(cuid())
+  id          String      @id @default(cuid())
   courseId    String
-  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course      Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title       String
   description String
   order       Int
   lessons     Lesson[]
+  moduleQuiz  ModuleQuiz?
 }
 
 model Lesson {
@@ -74,12 +118,47 @@ model Lesson {
   module         Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   title          String
   order          Int
-  type           String           @default("ARTICLE") // VIDEO | ARTICLE | DOCUMENT
+  type           String           @default("VIDEO") // VIDEO | PPT | ARTICLE | DOCUMENT
   durationMin    Int              @default(15)
+  minWatchSec    Int              @default(10)
   content        String
   videoUrl       String?
+  pptUrl         String?
   attachmentName String?
   progress       LessonProgress[]
+}
+
+model ModuleQuiz {
+  id           String               @id @default(cuid())
+  moduleId     String               @unique
+  module       Module               @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title        String
+  passingScore Int                  @default(70)
+  questions    ModuleQuizQuestion[]
+  attempts     ModuleQuizAttempt[]
+}
+
+model ModuleQuizQuestion {
+  id           String     @id @default(cuid())
+  moduleQuizId String
+  moduleQuiz   ModuleQuiz @relation(fields: [moduleQuizId], references: [id], onDelete: Cascade)
+  order        Int
+  prompt       String
+  optionsJson  String
+  correctIndex Int
+  explanation  String
+}
+
+model ModuleQuizAttempt {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  moduleQuizId String
+  moduleQuiz   ModuleQuiz @relation(fields: [moduleQuizId], references: [id], onDelete: Cascade)
+  score        Int
+  passed       Boolean
+  answersJson  String
+  submittedAt  DateTime   @default(now())
 }
 
 model Quiz {

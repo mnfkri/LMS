@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Award, BookOpen, BarChart3 } from "lucide-react";
+import { LogOut } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/format";
 
@@ -27,22 +27,50 @@ export function Navbar({ user }: { user: SessionUser | null }) {
     <header className="site-header">
       <div className="container header-inner">
         <Link href="/" className="brand-mark" id="nav-brand-home">
-          <span className="brand-emblem" aria-hidden="true">
-            A
-          </span>
+          <img
+            src="/images/logo-mark.png"
+            alt="Logo Absolfin"
+            style={{
+              width: 38,
+              height: 38,
+              objectFit: "contain",
+              borderRadius: 8,
+            }}
+          />
           <span className="brand-text-group">
-            <span className="brand-name">Absolfin Academy</span>
-            <span className="brand-sub">Capital Market LMS</span>
+            <span className="brand-name">Absolfin</span>
+            <span className="brand-sub">Absolute Finance · LMS</span>
           </span>
         </Link>
 
         <nav className="nav-links" aria-label="Navigasi utama">
           <Link
             href="/"
-            id="nav-katalog"
+            id="nav-home"
             className={`nav-link ${pathname === "/" ? "active" : ""}`}
           >
-            Katalog Kursus
+            Beranda
+          </Link>
+          <Link
+            href="/lms"
+            id="nav-lms"
+            className={`nav-link ${pathname.startsWith("/lms") || pathname.startsWith("/courses") ? "active" : ""}`}
+          >
+            Katalog LMS
+          </Link>
+          <Link
+            href="/corporate"
+            id="nav-corporate"
+            className={`nav-link ${pathname === "/corporate" ? "active" : ""}`}
+          >
+            Corporate B2B
+          </Link>
+          <Link
+            href="/about"
+            id="nav-about"
+            className={`nav-link ${pathname === "/about" ? "active" : ""}`}
+          >
+            Tentang
           </Link>
           {user && (
             <Link
@@ -50,7 +78,7 @@ export function Navbar({ user }: { user: SessionUser | null }) {
               id="nav-dashboard"
               className={`nav-link ${pathname === "/dashboard" ? "active" : ""}`}
             >
-              {user.role === "STUDENT" ? "Belajar Saya" : "Panel & Analitik"}
+              {user.role === "STUDENT" ? "Kelas Saya" : "Panel Admin"}
             </Link>
           )}
           {user && (
@@ -86,29 +114,15 @@ export function Navbar({ user }: { user: SessionUser | null }) {
           ) : (
             <>
               <Link href="/login" className="btn btn-ghost btn-sm" id="nav-login">
-                Masuk
+                Masuk LMS
               </Link>
               <Link href="/register" className="btn btn-primary btn-sm" id="nav-register">
-                Daftar Gratis
+                Daftar Akun
               </Link>
             </>
           )}
         </div>
       </div>
-
-      {/* Compact mobile nav bar for authenticated quick links */}
-      {user && (
-        <div
-          className="container"
-          style={{
-            display: "none",
-          }}
-        >
-          <BookOpen size={14} />
-          <BarChart3 size={14} />
-          <Award size={14} />
-        </div>
-      )}
     </header>
   );
 }

@@ -1,10 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Award, ArrowRight, Download, BookOpen, CheckCircle2 } from "lucide-react";
+import { Award, ArrowRight, Download, BookOpen, CheckCircle2, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { AUDIENCE_LABELS, LEVEL_LABELS, ROLE_LABELS, formatDateID } from "@/lib/format";
+import {
+  AUDIENCE_LABELS,
+  LEVEL_LABELS,
+  ROLE_LABELS,
+  formatDateID,
+  formatRupiah,
+} from "@/lib/format";
 import { CreateCourseForm } from "@/components/CreateCourseForm";
+import { AdminOrderConfirmButton } from "@/components/AdminOrderConfirmButton";
+import { VoucherManager } from "@/components/VoucherManager";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -14,7 +22,7 @@ export default async function DashboardPage() {
 
   if (!isStaff) {
     // STUDENT PORTAL
-    const [enrollments, certificates, attempts] = await Promise.all([
+    const [enrollments, orders, certificates] = await Promise.all([
       prisma.enrollment.findMany({
         where: { userId: user.id },
         include: {
@@ -26,16 +34,15 @@ export default async function DashboardPage() {
         },
         orderBy: { enrolledAt: "desc" },
       }),
+      prisma.order.findMany({
+        where: { userId: user.id },
+        include: { course: { select: { title: true, slug: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
       prisma.certificate.findMany({
         where: { userId: user.id },
         include: { course: { select: { title: true, slug: true } } },
         orderBy: { issuedAt: "desc" },
-      }),
-      prisma.quizAttempt.findMany({
-        where: { userId: user.id },
-        include: { quiz: { select: { title: true } } },
-        orderBy: { submittedAt: "desc" },
-        take: 5,
       }),
     ]);
 
@@ -45,6 +52,7 @@ export default async function DashboardPage() {
             enrollments.reduce((acc, e) => acc + e.progressPct, 0) / enrollments.length
           )
         : 0;
+    const pendingCount = orders.filter((o) => o.status === "PENDING").length;
 
     return (
       <div className="section">
@@ -52,53 +60,58 @@ export default async function DashboardPage() {
           <div className="section-header">
             <div>
               <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
-                Portal Peserta · {AUDIENCE_LABELS[user.segment] || user.segment}
+                Portal Peserta LMS · {AUDIENCE_LABELS[user.segment] || user.segment}
               </p>
               <h1 className="section-title">Halo, {user.name}</h1>
               <p className="section-subtitle">
                 {user.organization
-                  ? `${user.organization} · Pantau progres kursus dan sertifikasi pasar modal Anda.`
-                  : "Pantau progres kursus, nilai ujian, dan sertifikasi pasar modal Anda."}
+                  ? `${user.organization} · Pelatihan yang sudah dibeli otomatis terbuka di bawah ini.`
+                  : "Pelatihan yang sudah dibeli otomatis terbuka di bawah ini."}
               </p>
             </div>
-            <Link href="/" className="btn btn-primary btn-sm">
+            <Link href="/lms" className="btn btn-primary btn-sm">
               <BookOpen size={15} />
-              <span>Jelajahi Katalog</span>
+              <span>Beli Pelatihan Lain</span>
             </Link>
           </div>
 
           <div className="kpi-grid">
             <div className="kpi-card">
-              <div className="kpi-label">Kursus Diikuti</div>
+              <div className="kpi-label">Kelas Terbuka</div>
               <div className="kpi-value">{enrollments.length}</div>
-              <div className="kpi-sub">Program aktif terdaftar</div>
+              <div className="kpi-sub">Sudah dibeli / aktif</div>
             </div>
             <div className="kpi-card">
               <div className="kpi-label">Rata-rata Progres</div>
               <div className="kpi-value">{avgProgress}%</div>
-              <div className="kpi-sub">Penyelesaian materi</div>
+              <div className="kpi-sub">Materi &amp; Mini-Quiz</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">Sertifikat Diraih</div>
+              <div className="kpi-label">Menunggu Konfirmasi</div>
+              <div className="kpi-value">{pendingCount}</div>
+              <div className="kpi-sub">Pesanan transfer manual</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">E-Sertifikat</div>
               <div className="kpi-value">{certificates.length}</div>
               <div className="kpi-sub">Terverifikasi Absolfin</div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Percobaan Ujian</div>
-              <div className="kpi-value">{attempts.length}</div>
-              <div className="kpi-sub">Riwayat evaluasi</div>
             </div>
           </div>
 
           <h2 style={{ fontFamily: "var(--font-serif)", fontSize: "1.4rem", marginBottom: 16 }}>
-            Kursus Saya
+            Kelas Saya (Akses Terbuka)
           </h2>
 
           {enrollments.length === 0 ? (
             <div className="surface-card" style={{ textAlign: "center", padding: "40px 20px", marginBottom: 32 }}>
-              <p style={{ fontWeight: 600, marginBottom: 8 }}>Anda belum terdaftar pada kursus apa pun.</p>
-              <Link href="/" className="btn btn-primary btn-sm">
-                Pilih Program di Katalog
+              <p style={{ fontWeight: 600, marginBottom: 8 }}>
+                Anda belum memiliki pelatihan yang aktif.
+              </p>
+              <p style={{ fontSize: "0.88rem", color: "var(--ink-secondary)", marginBottom: 16 }}>
+                Pilih program di katalog dan gunakan kode voucher atau pembayaran untuk membuka akses LMS.
+              </p>
+              <Link href="/lms" className="btn btn-primary btn-sm">
+                Buka Katalog Pelatihan
               </Link>
             </div>
           ) : (
@@ -114,9 +127,7 @@ export default async function DashboardPage() {
                   </div>
                   <div className="course-body">
                     <div className="course-tags">
-                      <span className="badge badge-navy">
-                        {AUDIENCE_LABELS[enr.course.audience]}
-                      </span>
+                      {enr.course.code && <span className="badge badge-gold">{enr.course.code}</span>}
                       <span className="badge badge-neutral">
                         {LEVEL_LABELS[enr.course.level]}
                       </span>
@@ -136,7 +147,7 @@ export default async function DashboardPage() {
                           marginBottom: 6,
                         }}
                       >
-                        <span style={{ color: "var(--ink-secondary)" }}>Progres</span>
+                        <span style={{ color: "var(--ink-secondary)" }}>Progres Berurutan</span>
                         <strong style={{ fontFamily: "var(--font-mono)" }}>
                           {enr.progressPct}%
                         </strong>
@@ -150,15 +161,62 @@ export default async function DashboardPage() {
                     </div>
                     <Link
                       href={`/learn/${enr.course.slug}`}
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-emerald btn-sm"
                       style={{ width: "100%", marginTop: "auto" }}
                     >
-                      <span>{enr.progressPct === 100 ? "Review Materi & Ujian" : "Lanjutkan Belajar"}</span>
+                      <span>{enr.progressPct === 100 ? "Review & Ujian Akhir" : "Lanjutkan Belajar"}</span>
                       <ArrowRight size={15} />
                     </Link>
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {orders.length > 0 && (
+            <div className="surface-card" style={{ marginBottom: 28 }}>
+              <h2 style={{ fontSize: "1.15rem", marginBottom: 14 }}>Riwayat Pesanan &amp; Pembelian</h2>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Invoice</th>
+                      <th>Program</th>
+                      <th>Paket</th>
+                      <th>Total Bayar</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orders.map((ord) => (
+                      <tr key={ord.id}>
+                        <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>{ord.invoiceNo}</td>
+                        <td>{ord.course.title}</td>
+                        <td>{ord.tierLabel}</td>
+                        <td style={{ fontFamily: "var(--font-mono)" }}>
+                          {formatRupiah(ord.finalAmount)}
+                          {ord.voucherCode && (
+                            <span style={{ display: "block", fontSize: "0.74rem", color: "var(--brand-emerald)" }}>
+                              Voucher: {ord.voucherCode}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {ord.status === "PAID" ? (
+                            <span className="badge badge-emerald">
+                              <CheckCircle2 size={12} /> Lunas · Terbuka
+                            </span>
+                          ) : (
+                            <span className="badge badge-gold">
+                              <Clock size={12} /> Menunggu Konfirmasi Admin
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -209,14 +267,11 @@ export default async function DashboardPage() {
     );
   }
 
-  // ADMIN & INSTRUCTOR ANALYTICS + COURSE STUDIO
-  const [students, courses, enrollments, attempts, certificates] = await Promise.all([
+  // ADMIN & INSTRUCTOR PANEL
+  const [students, courses, enrollments, orders, vouchers, certificates] = await Promise.all([
     prisma.user.findMany({ where: { role: "STUDENT" } }),
     prisma.course.findMany({
-      include: {
-        _count: { select: { enrollments: true, certificates: true } },
-        enrollments: { select: { progressPct: true } },
-      },
+      include: { _count: { select: { enrollments: true, certificates: true } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.enrollment.findMany({
@@ -226,38 +281,22 @@ export default async function DashboardPage() {
       },
       orderBy: { enrolledAt: "desc" },
     }),
-    prisma.quizAttempt.findMany(),
+    prisma.order.findMany({
+      include: {
+        user: { select: { name: true, email: true, segment: true } },
+        course: { select: { title: true, code: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.voucher.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.certificate.findMany(),
   ]);
 
   const certMap = new Map(certificates.map((c) => [`${c.userId}_${c.courseId}`, c]));
-  const avgProgress =
-    enrollments.length > 0
-      ? Math.round(
-          enrollments.reduce((acc, e) => acc + e.progressPct, 0) / enrollments.length
-        )
-      : 0;
-  const avgQuizScore =
-    attempts.length > 0
-      ? Math.round(attempts.reduce((acc, a) => acc + a.score, 0) / attempts.length)
-      : 0;
-
-  const segments = ["UMUM", "MAHASISWA", "KORPORAT"].map((seg) => {
-    const segEnr = enrollments.filter((e) => e.user.segment === seg);
-    const segAvg =
-      segEnr.length > 0
-        ? Math.round(segEnr.reduce((acc, e) => acc + e.progressPct, 0) / segEnr.length)
-        : 0;
-    const segCerts = segEnr.filter((e) => certMap.has(`${e.userId}_${e.courseId}`)).length;
-    return {
-      segment: seg,
-      label: AUDIENCE_LABELS[seg],
-      learners: students.filter((s) => s.segment === seg).length,
-      enrollments: segEnr.length,
-      avgProgress: segAvg,
-      certificates: segCerts,
-    };
-  });
+  const pendingOrders = orders.filter((o) => o.status === "PENDING");
+  const totalRevenue = orders
+    .filter((o) => o.status === "PAID")
+    .reduce((acc, o) => acc + o.finalAmount, 0);
 
   return (
     <div className="section">
@@ -265,11 +304,11 @@ export default async function DashboardPage() {
         <div className="section-header">
           <div>
             <p className="hero-eyebrow" style={{ marginBottom: 6 }}>
-              Panel {ROLE_LABELS[user.role]} · Absolfin Academy
+              Panel {ROLE_LABELS[user.role]} · Absolfin LMS
             </p>
-            <h1 className="section-title">Manajemen Kursus &amp; Analitik Peserta</h1>
+            <h1 className="section-title">Pembayaran, Voucher, Kurikulum &amp; Analitik</h1>
             <p className="section-subtitle">
-              Pantau keterlibatan peserta lintas segmen Umum, Mahasiswa, dan Korporat serta kelola kurikulum.
+              Konfirmasi transfer peserta, kelola kode voucher korporat/kampus, terbitkan pelatihan, dan ekspor laporan progres.
             </p>
           </div>
 
@@ -287,118 +326,100 @@ export default async function DashboardPage() {
           <div className="kpi-card">
             <div className="kpi-label">Total Peserta</div>
             <div className="kpi-value">{students.length}</div>
-            <div className="kpi-sub">Umum, Mahasiswa &amp; Korporat</div>
+            <div className="kpi-sub">{enrollments.length} kelas aktif terbuka</div>
           </div>
           <div className="kpi-card">
-            <div className="kpi-label">Total Pendaftaran</div>
-            <div className="kpi-value">{enrollments.length}</div>
-            <div className="kpi-sub">Rata-rata progres {avgProgress}%</div>
+            <div className="kpi-label">Order Menunggu</div>
+            <div className="kpi-value" style={{ color: pendingOrders.length > 0 ? "var(--brand-gold)" : undefined }}>
+              {pendingOrders.length}
+            </div>
+            <div className="kpi-sub">Perlu konfirmasi manual</div>
           </div>
           <div className="kpi-card">
-            <div className="kpi-label">Rata-rata Skor Ujian</div>
-            <div className="kpi-value">{avgQuizScore}%</div>
-            <div className="kpi-sub">Dari {attempts.length} pengerjaan ujian</div>
+            <div className="kpi-label">Transaksi Lunas</div>
+            <div className="kpi-value" style={{ fontSize: "1.35rem" }}>
+              {formatRupiah(totalRevenue)}
+            </div>
+            <div className="kpi-sub">{orders.filter((o) => o.status === "PAID").length} pesanan paid</div>
           </div>
           <div className="kpi-card">
-            <div className="kpi-label">Sertifikat Diterbitkan</div>
+            <div className="kpi-label">E-Sertifikat</div>
             <div className="kpi-value">{certificates.length}</div>
-            <div className="kpi-sub">Lulus standar kompetensi</div>
+            <div className="kpi-sub">Dari {courses.length} program aktif</div>
           </div>
         </div>
 
+        {/* Orders & Manual Payment Confirmation */}
+        <div className="surface-card" style={{ marginBottom: 28 }}>
+          <h2 style={{ fontSize: "1.15rem", marginBottom: 14 }}>
+            Manajemen Pesanan &amp; Konfirmasi Pembayaran ({orders.length})
+          </h2>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Invoice</th>
+                  <th>Peserta</th>
+                  <th>Program &amp; Paket</th>
+                  <th>Total</th>
+                  <th>Status / Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((ord) => (
+                  <tr key={ord.id}>
+                    <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
+                      {ord.invoiceNo}
+                      {ord.paymentNote && (
+                        <div style={{ fontSize: "0.73rem", color: "var(--ink-muted)", fontFamily: "var(--font-sans)", fontWeight: 400 }}>
+                          {ord.paymentNote}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{ord.user.name}</div>
+                      <div style={{ fontSize: "0.76rem", color: "var(--ink-muted)" }}>{ord.user.email}</div>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{ord.course.title}</div>
+                      <div style={{ fontSize: "0.76rem", color: "var(--ink-muted)" }}>{ord.tierLabel}</div>
+                    </td>
+                    <td style={{ fontFamily: "var(--font-mono)" }}>
+                      {formatRupiah(ord.finalAmount)}
+                      {ord.voucherCode && (
+                        <div style={{ fontSize: "0.73rem", color: "var(--brand-emerald)" }}>
+                          Voucher: {ord.voucherCode}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {ord.status === "PAID" ? (
+                        <span className="badge badge-emerald">
+                          <CheckCircle2 size={12} /> Lunas
+                        </span>
+                      ) : user.role === "ADMIN" ? (
+                        <AdminOrderConfirmButton orderId={ord.id} />
+                      ) : (
+                        <span className="badge badge-gold">Menunggu Admin</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Corporate & Campus Voucher Manager */}
+        {user.role === "ADMIN" && <VoucherManager initialVouchers={vouchers} />}
+
+        {/* Course Builder Studio */}
         <CreateCourseForm />
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-            gap: 20,
-            marginBottom: 28,
-          }}
-        >
-          <div className="surface-card">
-            <h2 style={{ fontSize: "1.1rem", marginBottom: 14 }}>
-              Analitik per Segmen Peserta
-            </h2>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Segmen</th>
-                    <th>Peserta</th>
-                    <th>Progres</th>
-                    <th>Sertifikat</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {segments.map((s) => (
-                    <tr key={s.segment}>
-                      <td>
-                        <span className="badge badge-navy">{s.label}</span>
-                      </td>
-                      <td style={{ fontFamily: "var(--font-mono)" }}>{s.learners}</td>
-                      <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <div className="progress-track" style={{ width: 80 }}>
-                            <div
-                              className="progress-fill"
-                              style={{ width: `${s.avgProgress}%` }}
-                            />
-                          </div>
-                          <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.8rem" }}>
-                            {s.avgProgress}%
-                          </span>
-                        </div>
-                      </td>
-                      <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--brand-emerald)" }}>
-                        {s.certificates}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="surface-card">
-            <h2 style={{ fontSize: "1.1rem", marginBottom: 14 }}>
-              Performa Kursus ({courses.length})
-            </h2>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Program</th>
-                    <th>Peserta</th>
-                    <th>Lulus</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {courses.map((c) => (
-                    <tr key={c.id}>
-                      <td>
-                        <Link
-                          href={`/courses/${c.slug}`}
-                          style={{ fontWeight: 600, color: "var(--brand-navy)" }}
-                        >
-                          {c.title}
-                        </Link>
-                      </td>
-                      <td style={{ fontFamily: "var(--font-mono)" }}>{c._count.enrollments}</td>
-                      <td style={{ fontFamily: "var(--font-mono)", color: "var(--brand-emerald)", fontWeight: 700 }}>
-                        {c._count.certificates}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
+        {/* Student Progress Table */}
         <div className="surface-card">
           <h2 style={{ fontSize: "1.15rem", marginBottom: 14 }}>
-            Laporan Progres &amp; Sertifikasi Peserta
+            Laporan Progres &amp; Sertifikasi Peserta ({enrollments.length})
           </h2>
           <div className="table-wrap">
             <table className="data-table">
@@ -406,7 +427,7 @@ export default async function DashboardPage() {
                 <tr>
                   <th>Nama Peserta</th>
                   <th>Segmen &amp; Instansi</th>
-                  <th>Kursus</th>
+                  <th>Program</th>
                   <th>Progres</th>
                   <th>Status</th>
                 </tr>
@@ -446,10 +467,7 @@ export default async function DashboardPage() {
                       </td>
                       <td>
                         {cert ? (
-                          <Link
-                            href={`/certificates/${cert.id}`}
-                            className="badge badge-emerald"
-                          >
+                          <Link href={`/certificates/${cert.id}`} className="badge badge-emerald">
                             <Award size={12} /> Lulus ({cert.score}%)
                           </Link>
                         ) : (

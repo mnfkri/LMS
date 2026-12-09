@@ -6,14 +6,16 @@ import {
   Award,
   FileText,
   PlayCircle,
-  FileSpreadsheet,
+  Presentation,
   ArrowLeft,
   CheckCircle2,
+  Lock,
+  ArrowRight,
+  ShoppingCart,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { AUDIENCE_LABELS, LEVEL_LABELS } from "@/lib/format";
-import { EnrollButton } from "@/components/EnrollButton";
+import { AUDIENCE_LABELS, LEVEL_LABELS, formatRupiah, parsePricingTiers } from "@/lib/format";
 
 export default async function CourseDetailPage({
   params,
@@ -31,6 +33,7 @@ export default async function CourseDetailPage({
         orderBy: { order: "asc" },
         include: {
           lessons: { orderBy: { order: "asc" } },
+          moduleQuiz: { include: { _count: { select: { questions: true } } } },
         },
       },
       quiz: { include: { _count: { select: { questions: true } } } },
@@ -40,36 +43,51 @@ export default async function CourseDetailPage({
 
   if (!course) notFound();
 
-  const enrollment = user
-    ? await prisma.enrollment.findUnique({
-        where: { userId_courseId: { userId: user.id, courseId: course.id } },
-      })
-    : null;
+  const isStaff = user?.role === "ADMIN" || user?.role === "INSTRUCTOR";
+  const [enrollment, pendingOrder] = user
+    ? await Promise.all([
+        prisma.enrollment.findUnique({
+          where: { userId_courseId: { userId: user.id, courseId: course.id } },
+        }),
+        prisma.order.findFirst({
+          where: { userId: user.id, courseId: course.id, status: "PENDING" },
+        }),
+      ])
+    : [null, null];
 
+  const isUnlocked = Boolean(enrollment) || isStaff;
+  const tiers = parsePricingTiers(course.pricingTiersJson, course.price);
   const totalLessons = course.modules.reduce((acc, m) => acc + m.lessons.length, 0);
 
   return (
     <div className="section">
       <div className="container">
         <Link
-          href="/"
+          href="/lms"
           className="btn btn-ghost btn-sm"
           style={{ marginBottom: 20, paddingLeft: 0 }}
         >
           <ArrowLeft size={16} />
-          <span>Kembali ke Katalog</span>
+          <span>Kembali ke Katalog LMS</span>
         </Link>
 
         <div className="detail-layout">
           <div>
             <div className="course-tags" style={{ marginBottom: 14 }}>
+              {course.code && <span className="badge badge-gold">{course.code}</span>}
               <span className="badge badge-navy">
                 Segmen: {AUDIENCE_LABELS[course.audience] || course.audience}
               </span>
               <span className="badge badge-neutral">
                 Level: {LEVEL_LABELS[course.level] || course.level}
               </span>
-              <span className="badge badge-gold">{course.category}</span>
+              {isUnlocked ? (
+                <span className="badge badge-emerald">Akses Terbuka</span>
+              ) : (
+                <span className="badge badge-neutral">
+                  <Lock size={11} /> Perlu Pembelian / Voucher
+                </span>
+              )}
             </div>
 
             <h1
@@ -108,11 +126,10 @@ export default async function CourseDetailPage({
                 <div>
                   <span style={{ color: "var(--ink-muted)" }}>Instruktur: </span>
                   <strong style={{ color: "var(--ink-primary)" }}>{course.instructor.name}</strong>
-                  {course.instructor.organization ? ` (${course.instructor.organization})` : ""}
                 </div>
                 <div>
-                  <span style={{ color: "var(--ink-muted)" }}>Peserta Terdaftar: </span>
-                  <strong style={{ color: "var(--ink-primary)" }}>{course._count.enrollments}</strong>
+                  <span style={{ color: "var(--ink-muted)" }}>Masa Akses LMS: </span>
+                  <strong style={{ color: "var(--ink-primary)" }}>{course.accessDays} hari</strong>
                 </div>
               </div>
             </div>
@@ -121,11 +138,14 @@ export default async function CourseDetailPage({
               style={{
                 fontFamily: "var(--font-serif)",
                 fontSize: "1.4rem",
-                marginBottom: 16,
+                marginBottom: 8,
               }}
             >
-              Silabus Kurikulum ({course.modules.length} Modul · {totalLessons} Materi)
+              Silabus Berurutan ({course.modules.length} Modul · {totalLessons} Materi)
             </h2>
+            <p style={{ fontSize: "0.86rem", color: "var(--ink-secondary)", marginBottom: 16 }}>
+              Peserta wajib menyelesaikan setiap materi (Video &amp; Slide PPT) serta lulus Mini-Quiz modul secara berurutan sebelum membuka modul berikutnya.
+            </p>
 
             {course.modules.map((mod) => (
               <div key={mod.id} className="syllabus-module">
@@ -151,10 +171,12 @@ export default async function CourseDetailPage({
                   {mod.lessons.map((lesson) => (
                     <div key={lesson.id} className="syllabus-lesson-row">
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        {lesson.type === "VIDEO" ? (
+                        {!isUnlocked ? (
+                          <Lock size={15} color="var(--ink-muted)" />
+                        ) : lesson.type === "VIDEO" ? (
                           <PlayCircle size={16} color="var(--brand-navy)" />
-                        ) : lesson.type === "DOCUMENT" ? (
-                          <FileSpreadsheet size={16} color="var(--brand-gold)" />
+                        ) : lesson.type === "PPT" ? (
+                          <Presentation size={16} color="var(--brand-gold)" />
                         ) : (
                           <FileText size={16} color="var(--brand-emerald)" />
                         )}
@@ -162,33 +184,30 @@ export default async function CourseDetailPage({
                       </div>
                       <span
                         style={{
-                          fontSize: "0.8rem",
+                          fontSize: "0.78rem",
                           color: "var(--ink-muted)",
                           fontFamily: "var(--font-mono)",
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {lesson.durationMin} mnt
+                        {lesson.type} · {lesson.durationMin} mnt
                       </span>
                     </div>
                   ))}
+                  {mod.moduleQuiz && (
+                    <div className="syllabus-lesson-row" style={{ background: "var(--bg-canvas)" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <Award size={16} color="var(--brand-gold)" />
+                        <span style={{ fontWeight: 600 }}>{mod.moduleQuiz.title}</span>
+                      </div>
+                      <span className="badge badge-gold">
+                        Syarat Lulus ≥ {mod.moduleQuiz.passingScore}%
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
-
-            {course.quiz && (
-              <div className="surface-card" style={{ marginTop: 18 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-                  <Award size={20} color="var(--brand-gold)" />
-                  <h3 style={{ fontSize: "1rem" }}>{course.quiz.title}</h3>
-                </div>
-                <p style={{ fontSize: "0.88rem", color: "var(--ink-secondary)" }}>
-                  {course.quiz._count.questions} soal pilihan ganda · Nilai kelulusan minimal{" "}
-                  <strong>{course.quiz.passingScore}%</strong> · Sertifikat digital diterbitkan otomatis
-                  setelah lulus.
-                </p>
-              </div>
-            )}
           </div>
 
           <aside style={{ position: "sticky", top: 92 }}>
@@ -199,6 +218,27 @@ export default async function CourseDetailPage({
                 style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }}
               />
               <div style={{ padding: 22 }}>
+                <div style={{ marginBottom: 16 }}>
+                  <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginBottom: 2 }}>
+                    Investasi Pelatihan
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: "1.45rem",
+                      fontWeight: 800,
+                      color: "var(--brand-navy)",
+                    }}
+                  >
+                    {course.price > 0 ? `Mulai ${formatRupiah(course.price)}` : "Gratis"}
+                  </div>
+                  {tiers.length > 1 && (
+                    <div style={{ fontSize: "0.78rem", color: "var(--brand-emerald)", marginTop: 2 }}>
+                      Tersedia {tiers.length} paket (Mahasiswa, Dosen, Reguler &amp; Voucher Korporat)
+                    </div>
+                  )}
+                </div>
+
                 {enrollment && (
                   <div style={{ marginBottom: 16 }}>
                     <div
@@ -210,7 +250,7 @@ export default async function CourseDetailPage({
                       }}
                     >
                       <span style={{ fontWeight: 600, color: "var(--brand-emerald)" }}>
-                        Terdaftar · Progres Anda
+                        Sudah Dibeli · Progres
                       </span>
                       <strong style={{ fontFamily: "var(--font-mono)" }}>
                         {enrollment.progressPct}%
@@ -225,11 +265,35 @@ export default async function CourseDetailPage({
                   </div>
                 )}
 
-                <EnrollButton
-                  slug={course.slug}
-                  isLoggedIn={Boolean(user)}
-                  isEnrolled={Boolean(enrollment)}
-                />
+                {isUnlocked ? (
+                  <Link
+                    href={`/learn/${course.slug}`}
+                    id="btn-open-learning-room"
+                    className="btn btn-emerald btn-lg"
+                    style={{ width: "100%" }}
+                  >
+                    <span>Masuk Ruang Belajar</span>
+                    <ArrowRight size={18} />
+                  </Link>
+                ) : pendingOrder ? (
+                  <Link
+                    href="/dashboard"
+                    className="btn btn-secondary btn-lg"
+                    style={{ width: "100%" }}
+                  >
+                    <span>Menunggu Konfirmasi ({pendingOrder.invoiceNo})</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href={user ? `/checkout/${course.slug}` : "/login"}
+                    id="btn-buy-course"
+                    className="btn btn-primary btn-lg"
+                    style={{ width: "100%" }}
+                  >
+                    <ShoppingCart size={18} />
+                    <span>{user ? "Beli Pelatihan / Pakai Voucher" : "Masuk untuk Membeli"}</span>
+                  </Link>
+                )}
 
                 <div
                   style={{
@@ -238,26 +302,26 @@ export default async function CourseDetailPage({
                     borderTop: "1px solid var(--border-subtle)",
                     display: "flex",
                     flexDirection: "column",
-                    gap: 11,
-                    fontSize: "0.86rem",
+                    gap: 10,
+                    fontSize: "0.85rem",
                     color: "var(--ink-secondary)",
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
                     <Clock size={16} color="var(--ink-muted)" />
-                    <span>Estimasi durasi {course.durationHours} jam belajar</span>
+                    <span>Durasi {course.durationHours} jam · Akses {course.accessDays} hari</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
                     <BookOpen size={16} color="var(--ink-muted)" />
-                    <span>{totalLessons} materi (Video, Bacaan &amp; Lampiran)</span>
+                    <span>Video + Slide PPT + Ringkasan &amp; Mini-Quiz</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
                     <CheckCircle2 size={16} color="var(--ink-muted)" />
-                    <span>Ujian evaluasi dengan pembahasan otomatis</span>
+                    <span>Alur belajar berurutan (anti-skip)</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
                     <Award size={16} color="var(--ink-muted)" />
-                    <span>Sertifikat Kelulusan Absolfin Academy</span>
+                    <span>E-Sertifikat Resmi PT Salasa Inovasi Investama</span>
                   </div>
                 </div>
               </div>

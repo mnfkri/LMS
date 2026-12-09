@@ -2,23 +2,26 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { Search, Clock, BookOpen, Users, ArrowRight, CheckCircle2 } from "lucide-react";
-import { AUDIENCE_LABELS, LEVEL_LABELS } from "@/lib/format";
+import { Search, Clock, BookOpen, ArrowRight, CheckCircle2, Lock, Unlock } from "lucide-react";
+import { AUDIENCE_LABELS, LEVEL_LABELS, formatRupiah } from "@/lib/format";
 
 export type CatalogCourse = {
   id: string;
   slug: string;
+  code: string | null;
   title: string;
   subtitle: string;
   level: string;
   audience: string;
   category: string;
   durationHours: number;
+  price: number;
   thumbnail: string;
   instructorName: string;
   lessonCount: number;
   enrollmentCount: number;
   userProgressPct: number | null;
+  hasPendingOrder?: boolean;
 };
 
 const AUDIENCES = [
@@ -42,7 +45,8 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
         q &&
         !c.title.toLowerCase().includes(q) &&
         !c.subtitle.toLowerCase().includes(q) &&
-        !c.category.toLowerCase().includes(q)
+        !c.category.toLowerCase().includes(q) &&
+        !(c.code || "").toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -74,7 +78,7 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
               id="catalog-search"
               type="search"
               className="input"
-              placeholder="Cari topik, mis. BEI, valuasi..."
+              placeholder="Cari WMI, WPPE, WAPERD, saham..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -99,10 +103,7 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
       {filtered.length === 0 ? (
         <div className="surface-card" style={{ textAlign: "center", padding: "48px 24px" }}>
           <p style={{ fontWeight: 600, marginBottom: 6 }}>
-            Tidak ada kursus yang sesuai dengan filter Anda.
-          </p>
-          <p style={{ color: "var(--ink-muted)", fontSize: "0.9rem", marginBottom: 18 }}>
-            Coba ubah kata kunci pencarian atau pilih kategori program lain.
+            Tidak ada program yang sesuai dengan filter Anda.
           </p>
           <button
             type="button"
@@ -119,7 +120,7 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
       ) : (
         <div className="courses-grid">
           {filtered.map((course) => {
-            const isEnrolled = course.userProgressPct !== null;
+            const isUnlocked = course.userProgressPct !== null;
             return (
               <article key={course.id} className="course-card">
                 <div className="course-thumb-wrap">
@@ -131,15 +132,26 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
                 </div>
                 <div className="course-body">
                   <div className="course-tags">
+                    {course.code && <span className="badge badge-gold">{course.code}</span>}
                     <span className="badge badge-navy">
                       {AUDIENCE_LABELS[course.audience] || course.audience}
                     </span>
                     <span className="badge badge-neutral">
                       {LEVEL_LABELS[course.level] || course.level}
                     </span>
-                    {course.userProgressPct === 100 && (
+                    {isUnlocked ? (
                       <span className="badge badge-emerald">
-                        <CheckCircle2 size={12} /> Selesai
+                        {course.userProgressPct === 100 ? (
+                          <><CheckCircle2 size={12} /> Lulus</>
+                        ) : (
+                          <><Unlock size={12} /> Terbuka</>
+                        )}
+                      </span>
+                    ) : course.hasPendingOrder ? (
+                      <span className="badge badge-gold">Menunggu Konfirmasi</span>
+                    ) : (
+                      <span className="badge badge-neutral">
+                        <Lock size={11} /> Terkunci
                       </span>
                     )}
                   </div>
@@ -154,12 +166,19 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
                     <span className="course-meta-item">
                       <BookOpen size={14} /> {course.lessonCount} materi
                     </span>
-                    <span className="course-meta-item">
-                      <Users size={14} /> {course.enrollmentCount} peserta
+                    <span
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontWeight: 700,
+                        color: "var(--brand-navy)",
+                        fontSize: "0.86rem",
+                      }}
+                    >
+                      {course.price > 0 ? `Mulai ${formatRupiah(course.price)}` : "Gratis"}
                     </span>
                   </div>
 
-                  {isEnrolled && (
+                  {isUnlocked && (
                     <div style={{ marginBottom: 14 }}>
                       <div
                         style={{
@@ -185,12 +204,12 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
                   )}
 
                   <Link
-                    href={isEnrolled ? `/learn/${course.slug}` : `/courses/${course.slug}`}
+                    href={isUnlocked ? `/learn/${course.slug}` : `/courses/${course.slug}`}
                     id={`course-cta-${course.slug}`}
-                    className={`btn ${isEnrolled ? "btn-emerald" : "btn-primary"}`}
+                    className={`btn ${isUnlocked ? "btn-emerald" : "btn-primary"}`}
                     style={{ width: "100%" }}
                   >
-                    <span>{isEnrolled ? "Lanjutkan Belajar" : "Lihat Silabus & Daftar"}</span>
+                    <span>{isUnlocked ? "Masuk Ruang Belajar" : "Lihat Silabus & Beli"}</span>
                     <ArrowRight size={16} />
                   </Link>
                 </div>

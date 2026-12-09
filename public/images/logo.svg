@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" fill="none">
+  <defs>
+    <linearGradient id="logoGrad" x1="0" y1="0" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#00E599"/>
+    </linearGradient>
+  </defs>
+  <!-- Modern Finance Hexagon / Upward Arrow Icon -->
+  <rect x="5" y="5" width="50" height="50" rx="14" fill="url(#logoGrad)"/>
+  <path d="M18 36 L28 26 L36 34 L44 18" stroke="#080C14" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="37 18 44 18 44 25" stroke="#080C14" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  
+  <!-- Text Brand -->
+  <text x="68" y="34" font-family="'Inter', sans-serif" font-weight="900" font-size="24" fill="#F8FAFC" letter-spacing="-0.5">ABSOL<tspan fill="#00E599">FIN</tspan></text>
+  <text x="68" y="47" font-family="'Inter', sans-serif" font-weight="600" font-size="8.5" fill="#0EA5E9" letter-spacing="2">CAPITAL MARKET ACADEMY</text>
+</svg>

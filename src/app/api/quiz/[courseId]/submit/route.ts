@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { computeCourseProgression } from "@/lib/progression";
 
 export async function POST(
   req: Request,
@@ -16,17 +17,70 @@ export async function POST(
     const body = await req.json();
     const answers: number[] = Array.isArray(body.answers) ? body.answers : [];
 
-    const quiz = await prisma.quiz.findUnique({
-      where: { courseId },
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
       include: {
-        questions: { orderBy: { order: "asc" } },
+        modules: {
+          orderBy: { order: "asc" },
+          include: {
+            lessons: { orderBy: { order: "asc" }, select: { id: true, order: true, title: true } },
+            moduleQuiz: { select: { id: true, title: true } },
+          },
+        },
+        quiz: {
+          include: {
+            questions: { orderBy: { order: "asc" } },
+          },
+        },
       },
     });
 
-    if (!quiz || quiz.questions.length === 0) {
-      return NextResponse.json({ error: "Ujian tidak ditemukan." }, { status: 404 });
+    if (!course || !course.quiz || course.quiz.questions.length === 0) {
+      return NextResponse.json({ error: "Ujian akhir tidak ditemukan." }, { status: 404 });
     }
 
+    const isStaff = user.role === "ADMIN" || user.role === "INSTRUCTOR";
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: user.id, courseId } },
+    });
+
+    if (!enrollment && !isStaff) {
+      return NextResponse.json({ error: "Anda belum membeli pelatihan ini." }, { status: 403 });
+    }
+
+    const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    const allModuleQuizIds = course.modules
+      .map((m) => m.moduleQuiz?.id)
+      .filter(Boolean) as string[];
+
+    const [existingProgress, passedModuleAttempts] = await Promise.all([
+      prisma.lessonProgress.findMany({
+        where: { userId: user.id, lessonId: { in: allLessonIds }, completed: true },
+        select: { lessonId: true },
+      }),
+      allModuleQuizIds.length > 0
+        ? prisma.moduleQuizAttempt.findMany({
+            where: { userId: user.id, moduleQuizId: { in: allModuleQuizIds }, passed: true },
+            select: { moduleQuizId: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const progression = computeCourseProgression(
+      course.modules,
+      new Set(existingProgress.map((p) => p.lessonId)),
+      new Set(passedModuleAttempts.map((a) => a.moduleQuizId)),
+      isStaff
+    );
+
+    if (!progression.finalQuizUnlocked) {
+      return NextResponse.json(
+        { error: "Ujian Akhir masih terkunci. Selesaikan 100% materi dan Mini-Quiz modul terlebih dahulu." },
+        { status: 403 }
+      );
+    }
+
+    const quiz = course.quiz;
     let correctCount = 0;
     const details = quiz.questions.map((q, idx) => {
       const selected = typeof answers[idx] === "number" ? answers[idx] : -1;
@@ -56,16 +110,12 @@ export async function POST(
 
     let certificate = null;
     if (passed) {
-      await prisma.enrollment.upsert({
-        where: { userId_courseId: { userId: user.id, courseId } },
-        update: { completedAt: new Date(), progressPct: 100 },
-        create: {
-          userId: user.id,
-          courseId,
-          progressPct: 100,
-          completedAt: new Date(),
-        },
-      });
+      if (enrollment) {
+        await prisma.enrollment.update({
+          where: { userId_courseId: { userId: user.id, courseId } },
+          data: { completedAt: new Date(), progressPct: 100 },
+        });
+      }
 
       const existingCert = await prisma.certificate.findUnique({
         where: { userId_courseId: { userId: user.id, courseId } },
@@ -81,7 +131,7 @@ export async function POST(
             : existingCert;
       } else {
         const count = await prisma.certificate.count();
-        const certNo = `ABS-${new Date().getFullYear()}-${String(count + 101).padStart(4, "0")}`;
+        const certNo = `ABS-${new Date().getFullYear()}-${String(count + 201).padStart(4, "0")}`;
         certificate = await prisma.certificate.create({
           data: {
             certificateNo: certNo,
