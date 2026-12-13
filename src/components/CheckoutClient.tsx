@@ -43,6 +43,7 @@ export function CheckoutClient({
   const [pendingInvoice, setPendingInvoice] = useState<{
     invoiceNo: string;
     finalAmount: number;
+    submittedAt: string;
   } | null>(null);
 
   function handleProofFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -100,6 +101,10 @@ export function CheckoutClient({
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (finalAmount > 0 && paymentMethod === "TRANSFER_MANUAL" && !proofUrl) {
+      setError("Bukti transfer wajib dilampirkan sebelum mengirim pesanan.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/orders", {
@@ -125,9 +130,15 @@ export function CheckoutClient({
         router.push(`/learn/${courseSlug}`);
         router.refresh();
       } else {
+        const submittedAt = new Intl.DateTimeFormat("id-ID", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone: "Asia/Jakarta",
+        }).format(new Date(data.order.createdAt || Date.now()));
         setPendingInvoice({
           invoiceNo: data.order.invoiceNo,
           finalAmount: data.order.finalAmount,
+          submittedAt,
         });
         setLoading(false);
       }
@@ -144,7 +155,7 @@ export function CheckoutClient({
           <Clock size={13} /> Menunggu Konfirmasi Pembayaran
         </span>
         <h1 style={{ fontFamily: "var(--font-serif)", fontSize: "1.7rem", marginBottom: 10 }}>
-          Pesanan Berhasil Dibuat
+          Pesanan &amp; Bukti Bayar Terkirim
         </h1>
         <p style={{ color: "var(--ink-secondary)", marginBottom: 18 }}>
           Nomor Invoice:{" "}
@@ -155,6 +166,11 @@ export function CheckoutClient({
           Total Transfer:{" "}
           <strong style={{ fontFamily: "var(--font-mono)", color: "var(--brand-navy)" }}>
             {formatRupiah(pendingInvoice.finalAmount)}
+          </strong>
+          <br />
+          Waktu Submit:{" "}
+          <strong style={{ color: "var(--ink-primary)" }}>
+            {pendingInvoice.submittedAt} WIB
           </strong>
         </p>
 
@@ -173,24 +189,24 @@ export function CheckoutClient({
           Bank BCA · 123-456-7890 a.n. PT Salasa Inovasi Investama
           <br />
           <span style={{ color: "var(--ink-muted)" }}>
-            Setelah transfer, Admin akan mengonfirmasi di Panel Admin dan pelatihan otomatis terbuka di akun Anda.
+            Bukti transfer Anda sudah tersimpan di sistem. Admin akan memverifikasi dan pelatihan otomatis terbuka di akun Anda.
           </span>
         </div>
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link href="/dashboard" className="btn btn-primary">
-            Lihat Status Pesanan di Kelas Saya
-          </Link>
           <a
             href={`https://wa.me/6282210792261?text=${encodeURIComponent(
-              `Halo Absolfin, saya sudah membuat pesanan ${pendingInvoice.invoiceNo} untuk ${courseTitle}.`
+              `Halo Admin Absolfin, saya sudah melampirkan bukti bayar untuk:\n- Invoice: ${pendingInvoice.invoiceNo}\n- Program: ${courseTitle}\n- Nominal: ${formatRupiah(pendingInvoice.finalAmount)}\n- Waktu Submit: ${pendingInvoice.submittedAt} WIB\nMohon dibantu konfirmasinya. Terima kasih.`
             )}`}
             target="_blank"
             rel="noreferrer"
-            className="btn btn-secondary"
+            className="btn btn-primary"
           >
-            Kirim Bukti via WhatsApp
+            Kirim Notifikasi ke WhatsApp Admin
           </a>
+          <Link href="/dashboard" className="btn btn-secondary">
+            Lihat Status di Kelas Saya
+          </Link>
         </div>
       </div>
     );

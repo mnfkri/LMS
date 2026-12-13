@@ -75,6 +75,13 @@ export async function POST(req: Request) {
           ? "DEMO_INSTANT"
           : "TRANSFER_MANUAL";
 
+    if (paymentMethod === "TRANSFER_MANUAL" && !proofUrl) {
+      return NextResponse.json(
+        { error: "Bukti transfer wajib dilampirkan untuk pembayaran Transfer Manual." },
+        { status: 400 }
+      );
+    }
+
     const count = await prisma.order.count();
     const invoiceNo = `INV-${new Date().getFullYear()}-${String(count + 1001).padStart(4, "0")}`;
 
@@ -95,6 +102,54 @@ export async function POST(req: Request) {
         paidAt: isInstantPaid ? new Date() : null,
       },
     });
+
+    // Optional 100% free Telegram Admin notification with proof photo + submit timestamp
+    if (paymentMethod === "TRANSFER_MANUAL" && proofUrl) {
+      const botToken = process.env.TELEGRAM_BOT_TOKEN;
+      const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+      if (botToken && chatId) {
+        const submittedWib = new Intl.DateTimeFormat("id-ID", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone: "Asia/Jakarta",
+        }).format(order.createdAt);
+        const caption = [
+          `📥 *Pembayaran Baru Masuk*`,
+          `Invoice: \`${order.invoiceNo}\``,
+          `Peserta: ${user.name} (${user.email})`,
+          `Program: ${course.title}`,
+          `Nominal: Rp ${finalAmount.toLocaleString("id-ID")}`,
+          `Waktu Submit: ${submittedWib} WIB`,
+        ].join("\n");
+
+        if (proofUrl.startsWith("data:image/")) {
+          const match = proofUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/);
+          if (match) {
+            const form = new FormData();
+            form.append("chat_id", chatId);
+            form.append("caption", caption);
+            form.append("parse_mode", "Markdown");
+            const buf = Buffer.from(match[2], "base64");
+            form.append("photo", new Blob([buf], { type: `image/${match[1]}` }), `${order.invoiceNo}.${match[1]}`);
+            await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+              method: "POST",
+              body: form,
+            }).catch((err) => console.warn("Telegram notify warning:", err));
+          }
+        } else {
+          await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: chatId,
+              photo: proofUrl,
+              caption,
+              parse_mode: "Markdown",
+            }),
+          }).catch((err) => console.warn("Telegram notify warning:", err));
+        }
+      }
+    }
 
     if (appliedVoucherId && isInstantPaid) {
       await prisma.voucher.update({
