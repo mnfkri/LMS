@@ -3,6 +3,7 @@ import { ArrowRight, ShieldCheck, GraduationCap, Building2 } from "lucide-react"
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { CourseCatalog, type CatalogCourse } from "@/components/CourseCatalog";
+import { FacultyShowcase } from "@/components/FacultyShowcase";
 
 const CORPORATE_CLIENTS = [
   { code: "BRI", name: "Bank BRI" },
@@ -18,7 +19,7 @@ const CORPORATE_CLIENTS = [
 export default async function HomePage() {
   const user = await getCurrentUser();
 
-  const [courses, instructors, totalStudents, totalCertificates, userEnrollments, pendingOrders] =
+  const [courses, trainers, totalStudents, totalCertificates, userEnrollments, pendingOrders] =
     await Promise.all([
       prisma.course.findMany({
         where: { published: true },
@@ -29,10 +30,19 @@ export default async function HomePage() {
         },
         orderBy: { createdAt: "asc" },
       }),
-      prisma.user.findMany({
-        where: { role: "INSTRUCTOR" },
-        select: { id: true, name: true, organization: true },
-        orderBy: { name: "asc" },
+      prisma.trainerProfile.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          title: true,
+          licenses: true,
+          bio: true,
+          expertise: true,
+          photoUrl: true,
+          linkedinUrl: true,
+        },
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
       }),
       prisma.user.count({ where: { role: "STUDENT" } }),
       prisma.certificate.count(),
@@ -183,9 +193,11 @@ export default async function HomePage() {
                   <span>Pelajari solusi korporat</span>
                   <ArrowRight size={16} strokeWidth={1.5} />
                 </Link>
-                <Link href="/verify" className="btn btn-outline-navy">
-                  Verifikasi sertifikat
-                </Link>
+                {user?.role === "ADMIN" && (
+                  <Link href="/verify" className="btn btn-outline-navy">
+                    Verifikasi sertifikat
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -209,56 +221,7 @@ export default async function HomePage() {
       {/* Compact Faculty & Pillars Section */}
       <section className="section">
         <div className="container">
-          {instructors.length > 0 && (
-            <>
-              <div className="section-header" style={{ marginBottom: 20 }}>
-                <div>
-                  <h2 className="section-title">Pengajar praktisi &amp; asesor pasar modal</h2>
-                  <p className="section-subtitle">
-                    Dibimbing langsung oleh pengajar terdaftar dan praktisi industri keuangan Absolfin
-                  </p>
-                </div>
-              </div>
-
-              <div className="faculty-grid" style={{ marginBottom: 28 }}>
-                {instructors.map((inst) => {
-                  const initials = inst.name
-                    .split(" ")
-                    .map((n) => n[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase();
-                  return (
-                    <div key={inst.id} className="surface-card faculty-card">
-                      <div
-                        style={{
-                          width: 48,
-                          height: 48,
-                          borderRadius: 10,
-                          background: "var(--accent-soft)",
-                          color: "var(--accent-primary)",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontWeight: 600,
-                          fontSize: "0.95rem",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {initials}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: "0.9rem", lineHeight: 1.3 }}>{inst.name}</div>
-                        <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginTop: 2 }}>
-                          {inst.organization || "Pengajar Absolfin"}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
+          <FacultyShowcase trainers={trainers} />
 
           <div
             style={{

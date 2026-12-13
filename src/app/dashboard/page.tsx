@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Award, ArrowRight, Download, BookOpen, CheckCircle2, Clock, User as UserIcon } from "lucide-react";
+import { Award, ArrowRight, Download, BookOpen, CheckCircle2, Clock, User as UserIcon, ShieldCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -18,6 +18,7 @@ import { DashboardTabs } from "@/components/DashboardTabs";
 import { UserRoleManager } from "@/components/UserRoleManager";
 import { AdminDriveAccessButton } from "@/components/AdminDriveAccessButton";
 import { CourseRowActions } from "@/components/CourseRowActions";
+import { TrainerManager } from "@/components/TrainerManager";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -298,7 +299,7 @@ export default async function DashboardPage() {
 
   // ADMIN & INSTRUCTOR TABBED WORKSPACE (Anti-Scroll)
   const isAdmin = user.role === "ADMIN";
-  const [students, allUsers, courses, enrollments, orders, vouchers, certificates] = await Promise.all([
+  const [students, allUsers, courses, enrollments, orders, vouchers, certificates, trainers] = await Promise.all([
     isAdmin ? prisma.user.findMany({ where: { role: "STUDENT" } }) : Promise.resolve([]),
     isAdmin
       ? prisma.user.findMany({
@@ -343,6 +344,9 @@ export default async function DashboardPage() {
     prisma.certificate.findMany({
       where: isAdmin ? {} : { course: { instructorId: user.id } },
     }),
+    isAdmin
+      ? prisma.trainerProfile.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] })
+      : Promise.resolve([]),
   ]);
 
   const assignableInstructors = allUsers
@@ -535,6 +539,12 @@ export default async function DashboardPage() {
               />
             ),
           },
+          {
+            id: "trainers",
+            label: "Trainer halaman muka",
+            count: trainers.length,
+            content: <TrainerManager initialTrainers={trainers} />,
+          },
         ]
       : []),
     {
@@ -642,10 +652,16 @@ export default async function DashboardPage() {
           </div>
 
           {isAdmin && (
-            <a href="/api/analytics/export" id="btn-export-csv" className="btn btn-secondary btn-sm">
-              <Download size={16} strokeWidth={1.5} />
-              <span>Ekspor laporan CSV</span>
-            </a>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Link href="/verify" className="btn btn-secondary btn-sm">
+                <ShieldCheck size={16} strokeWidth={1.5} />
+                <span>Verifikasi sertifikat</span>
+              </Link>
+              <a href="/api/analytics/export" id="btn-export-csv" className="btn btn-secondary btn-sm">
+                <Download size={16} strokeWidth={1.5} />
+                <span>Ekspor laporan CSV</span>
+              </a>
+            </div>
           )}
         </div>
 

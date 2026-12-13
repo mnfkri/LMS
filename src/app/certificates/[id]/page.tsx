@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { formatDateID, AUDIENCE_LABELS } from "@/lib/format";
 import { PrintCertificateButton } from "@/components/PrintCertificateButton";
 
@@ -13,19 +14,22 @@ export default async function CertificateDetailPage({
 }) {
   const { id } = await params;
 
-  const cert = await prisma.certificate.findUnique({
-    where: { id },
-    include: {
-      user: { select: { name: true, segment: true, organization: true } },
-      course: {
-        select: {
-          title: true,
-          durationHours: true,
-          instructor: { select: { name: true, organization: true } },
+  const [cert, currentUser] = await Promise.all([
+    prisma.certificate.findUnique({
+      where: { id },
+      include: {
+        user: { select: { name: true, segment: true, organization: true } },
+        course: {
+          select: {
+            title: true,
+            durationHours: true,
+            instructor: { select: { name: true, organization: true } },
+          },
         },
       },
-    },
-  });
+    }),
+    getCurrentUser(),
+  ]);
 
   if (!cert) notFound();
 
@@ -58,9 +62,11 @@ export default async function CertificateDetailPage({
             <span>Semua sertifikat</span>
           </Link>
           <div style={{ display: "flex", gap: 8 }}>
-            <Link href={`/verify/${cert.certificateNo}`} className="btn btn-secondary btn-sm">
-              Halaman verifikasi publik
-            </Link>
+            {currentUser?.role === "ADMIN" && (
+              <Link href={`/verify/${cert.certificateNo}`} className="btn btn-secondary btn-sm">
+                Verifikasi sertifikat
+              </Link>
+            )}
             <PrintCertificateButton />
           </div>
         </div>

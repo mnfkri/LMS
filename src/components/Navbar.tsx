@@ -157,14 +157,16 @@ export function Navbar({ user }: { user: SessionUser | null }) {
                         <Award size={16} strokeWidth={1.5} />
                         <span>Sertifikat</span>
                       </Link>
-                      <Link
-                        href="/verify"
-                        className="profile-dropdown-item"
-                        onClick={() => setMenuOpen(false)}
-                      >
-                        <ShieldCheck size={16} strokeWidth={1.5} />
-                        <span>Verifikasi sertifikat</span>
-                      </Link>
+                      {user.role === "ADMIN" && (
+                        <Link
+                          href="/verify"
+                          className="profile-dropdown-item"
+                          onClick={() => setMenuOpen(false)}
+                        >
+                          <ShieldCheck size={16} strokeWidth={1.5} />
+                          <span>Verifikasi sertifikat</span>
+                        </Link>
+                      )}
                     </div>
 
                     <div className="profile-dropdown-foot">
@@ -239,9 +241,11 @@ export function Navbar({ user }: { user: SessionUser | null }) {
                   </Link>
                 </>
               )}
-              <Link href="/verify" className="nav-link" style={{ width: "100%" }} onClick={() => setMobileOpen(false)}>
-                Verifikasi sertifikat
-              </Link>
+              {user?.role === "ADMIN" && (
+                <Link href="/verify" className="nav-link" style={{ width: "100%" }} onClick={() => setMobileOpen(false)}>
+                  Verifikasi sertifikat
+                </Link>
+              )}
             </div>
 
             <div
