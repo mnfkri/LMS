@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { AUDIENCE_LABELS, formatDateID } from "@/lib/format";
+
+const PROTECTED_SUPER_ADMINS = new Set([
+  "absolfin88@gmail.com",
+  "marketingabsolfin@gmail.com",
+]);
 
 export type ManagedUser = {
   id: string;
@@ -50,6 +56,35 @@ export function UserRoleManager({
     }
   }
 
+  async function handleDeleteUser(target: ManagedUser) {
+    if (
+      !window.confirm(
+        `Hapus akun "${target.name}" (${target.email}) beserta data pendaftaran/progresnya? Tindakan ini tidak dapat dibatalkan.`
+      )
+    ) {
+      return;
+    }
+    setUpdatingId(target.id);
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch(`/api/admin/users/${target.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Gagal menghapus pengguna.");
+      } else {
+        setSuccess(`Akun ${target.name} (${target.email}) berhasil dihapus.`);
+        router.refresh();
+      }
+    } catch {
+      setError("Koneksi terganggu.");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   return (
     <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
       {(error || success) && (
@@ -66,11 +101,13 @@ export function UserRoleManager({
               <th>Segmen &amp; instansi</th>
               <th>Bergabung</th>
               <th>Peran akses</th>
+              <th>Aksi</th>
             </tr>
           </thead>
           <tbody>
             {users.map((u) => {
               const isSelf = u.id === currentAdminId;
+              const isProtected = PROTECTED_SUPER_ADMINS.has(u.email.toLowerCase());
               return (
                 <tr key={u.id}>
                   <td>
@@ -93,7 +130,7 @@ export function UserRoleManager({
                       className="select"
                       style={{ height: 34, width: "auto", minWidth: 140, fontSize: "0.82rem" }}
                       value={u.role}
-                      disabled={isSelf || updatingId === u.id}
+                      disabled={isSelf || isProtected || updatingId === u.id}
                       onChange={(e) => handleRoleChange(u.id, e.target.value)}
                       aria-label={`Ubah peran ${u.name}`}
                     >
@@ -101,6 +138,25 @@ export function UserRoleManager({
                       <option value="INSTRUCTOR">Pengajar (INSTRUCTOR)</option>
                       <option value="ADMIN">Admin (ADMIN)</option>
                     </select>
+                  </td>
+                  <td>
+                    {isSelf || isProtected ? (
+                      <span className="badge badge-neutral" style={{ fontSize: "0.72rem" }}>
+                        Dilindungi
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={updatingId === u.id}
+                        onClick={() => handleDeleteUser(u)}
+                        title={`Hapus pengguna ${u.email}`}
+                        style={{ color: "#991b1b" }}
+                      >
+                        <Trash2 size={14} strokeWidth={1.5} />
+                        <span>Hapus</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               );
