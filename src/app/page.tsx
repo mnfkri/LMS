@@ -95,7 +95,7 @@ export default async function HomePage() {
             </h1>
             <p className="hero-desc">
               Kurikulum persiapan lisensi WMI, WPPE, WAPERD, serta analisis saham dan portofolio
-              dengan akses video, slide PPT, kuis berurutan, dan e-sertifikat resmi.
+              dengan akses video, slide PPT, add-on Excel, dan e-sertifikat resmi.
             </p>
             <div className="hero-cta-row">
               <a href="#katalog" className="btn btn-primary btn-lg" id="hero-explore-btn">
@@ -145,7 +145,7 @@ export default async function HomePage() {
                 <div>
                   <div className="hero-visual-title">Absolfin Learning Hub</div>
                   <div className="hero-visual-meta">
-                    Video, slide PPT, mini-quiz modul, dan e-sertifikat QR
+                    Video, slide PPT, add-on Excel, dan e-sertifikat
                   </div>
                 </div>
               </div>

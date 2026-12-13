@@ -42,7 +42,7 @@ export default function AboutPage() {
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <Link href="/lms" className="btn btn-primary">Jelajahi Katalog LMS</Link>
           <Link href="/corporate" className="btn btn-secondary">Program Korporat B2B</Link>
         </div>

@@ -42,7 +42,7 @@
   /* Single Motion Easing Curve */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --container-max: 1200px;
+  --container-max: 1360px;
 }
 
 *,
