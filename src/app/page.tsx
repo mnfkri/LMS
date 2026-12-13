@@ -131,8 +131,8 @@ export default async function HomePage() {
 
           <div className="hero-visual-card">
             <img
-              src="/images/course-pasar-modal.jpg"
-              alt="Sesi pelatihan sertifikasi pasar modal Absolfin"
+              src="/images/training-banksulteng.jpg"
+              alt="Dokumentasi In-House Training Sertifikasi Treasury Absolfin"
               className="hero-visual-img"
             />
             <div className="hero-visual-caption">
@@ -222,6 +222,73 @@ export default async function HomePage() {
       <section className="section">
         <div className="container">
           <FacultyShowcase trainers={trainers} />
+
+          <div style={{ marginBottom: 32 }}>
+            <div className="section-header" style={{ marginBottom: 16 }}>
+              <div>
+                <h2 className="section-title">Dokumentasi pelatihan &amp; in-house training</h2>
+                <p className="section-subtitle">
+                  Rekam jejak kelas korporat dan pembekalan sertifikasi bersama institusi keuangan Indonesia
+                </p>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                gap: 16,
+              }}
+            >
+              <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
+                <img
+                  src="/images/training-sumselbabel.jpg"
+                  alt="In-House Learning Carbon Trading dan Keuangan Berkelanjutan Bank Sumsel Babel"
+                  style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", display: "block" }}
+                />
+                <div style={{ padding: "12px 16px" }}>
+                  <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
+                    In-House Learning · Carbon Trading
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginTop: 2 }}>
+                    Keuangan Berkelanjutan · Bank Sumsel Babel
+                  </div>
+                </div>
+              </div>
+
+              <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
+                <img
+                  src="/images/training-banksulteng.jpg"
+                  alt="In-House Training Pembekalan Ujian Sertifikasi Treasury Bank Sulteng"
+                  style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", display: "block" }}
+                />
+                <div style={{ padding: "12px 16px" }}>
+                  <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
+                    In-House Training · Sertifikasi Treasury
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginTop: 2 }}>
+                    Pembekalan Ujian Kompetensi · Bank Sulteng
+                  </div>
+                </div>
+              </div>
+
+              <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
+                <img
+                  src="/images/training-workshop.jpg"
+                  alt="Executive Workshop Pasar Modal dan Keuangan Korporat Absolfin"
+                  style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", display: "block" }}
+                />
+                <div style={{ padding: "12px 16px" }}>
+                  <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
+                    Executive Workshop · Pasar Modal
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginTop: 2 }}>
+                    Pelatihan Praktis &amp; Studi Kasus Korporat
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <div
             style={{
