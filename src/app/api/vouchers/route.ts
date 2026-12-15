@@ -9,6 +9,8 @@ export async function GET() {
   }
 
   const vouchers = await prisma.voucher.findMany({
+    // Instructors only see vouchers tied to their own courses; global codes stay Admin-only.
+    where: user.role === "INSTRUCTOR" ? { course: { instructorId: user.id } } : {},
     include: { course: { select: { title: true, code: true } } },
     orderBy: { createdAt: "desc" },
   });

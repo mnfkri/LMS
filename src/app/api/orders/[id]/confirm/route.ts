@@ -31,24 +31,23 @@ export async function PATCH(
     if (order.status === "PAID") {
       return NextResponse.json({ order, alreadyPaid: true });
     }
-
-    const updated = await prisma.order.update({
-      where: { id },
-      data: {
-        status: "PAID",
-        confirmedByName: user.name,
-        paidAt: new Date(),
-      },
-    });
-
-    if (order.voucherCode) {
-      await prisma.voucher
-        .update({
-          where: { code: order.voucherCode },
-          data: { usedCount: { increment: 1 } },
-        })
-        .catch(() => {});
+    if (order.status === "CANCELLED") {
+      return NextResponse.json(
+        { error: "Pesanan ini sudah dibatalkan. Minta peserta membuat pesanan baru." },
+        { status: 409 }
+      );
     }
+
+    // Atomic claim: only one concurrent confirmation can move PENDING -> PAID.
+    // (Voucher quota is reserved when the order is created, so nothing to increment here.)
+    const claimed = await prisma.order.updateMany({
+      where: { id, status: "PENDING" },
+      data: { status: "PAID", confirmedByName: user.name, paidAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      return NextResponse.json({ order, alreadyPaid: true });
+    }
+    const updated = await prisma.order.findUniqueOrThrow({ where: { id } });
 
     const expiresAt = new Date(
       Date.now() + (order.course.accessDays || 365) * 24 * 60 * 60 * 1000

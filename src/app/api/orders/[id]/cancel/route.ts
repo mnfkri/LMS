@@ -28,12 +28,22 @@ export async function PATCH(
       );
     }
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: {
-        status: "CANCELLED",
-        confirmedByName: user.name,
-      },
+    if (order.status === "CANCELLED") {
+      return NextResponse.json({ order });
+    }
+
+    // Atomic PENDING -> CANCELLED, and release the reserved voucher slot exactly once.
+    const updated = await prisma.$transaction(async (tx) => {
+      const res = await tx.order.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status: "CANCELLED", confirmedByName: user.name },
+      });
+      if (res.count === 1 && order.voucherCode) {
+        await tx.$executeRaw`
+          UPDATE "Voucher" SET "usedCount" = "usedCount" - 1
+          WHERE "code" = ${order.voucherCode} AND "usedCount" > 0`;
+      }
+      return tx.order.findUniqueOrThrow({ where: { id } });
     });
 
     return NextResponse.json({ order: updated });

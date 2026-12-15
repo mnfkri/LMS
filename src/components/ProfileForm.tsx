@@ -22,6 +22,7 @@ export function ProfileForm({
   const [segment, setSegment] = useState(initialSegment);
   const [organization, setOrganization] = useState(initialOrganization);
   const [newPassword, setNewPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -40,6 +41,7 @@ export function ProfileForm({
           segment,
           organization,
           newPassword: newPassword || undefined,
+          currentPassword: currentPassword || undefined,
         }),
       });
       const data = await res.json();
@@ -48,6 +50,7 @@ export function ProfileForm({
       } else {
         setSuccess("Profil berhasil diperbarui.");
         setNewPassword("");
+        setCurrentPassword("");
         router.refresh();
       }
     } catch {
@@ -116,6 +119,20 @@ export function ProfileForm({
             onChange={(e) => setOrganization(e.target.value)}
           />
         </div>
+      </div>
+
+      <div className="form-group" style={{ maxWidth: 360 }}>
+        <label htmlFor="prof-pass-current" className="form-label">
+          Kata sandi saat ini (wajib jika mengganti; kosongkan untuk akun Google tanpa sandi)
+        </label>
+        <input
+          id="prof-pass-current"
+          type="password"
+          autoComplete="current-password"
+          className="input"
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+        />
       </div>
 
       <div className="form-group" style={{ maxWidth: 360 }}>

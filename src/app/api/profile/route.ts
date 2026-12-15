@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { getCurrentUser, SESSION_COOKIE_NAME } from "@/lib/auth";
 
 const VALID_SEGMENTS = ["UMUM", "MAHASISWA", "KORPORAT"];
 
@@ -29,7 +30,24 @@ export async function PATCH(req: Request) {
       passwordHash?: string;
     } = { name, segment, organization };
 
+    let revokeOtherSessions = false;
     if (newPassword) {
+      // Changing a password requires proving knowledge of the current one (accounts that already have one).
+      const existing = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { passwordHash: true },
+      });
+      if (existing?.passwordHash) {
+        const currentPassword = body.currentPassword ? String(body.currentPassword) : "";
+        const ok = currentPassword ? await bcrypt.compare(currentPassword, existing.passwordHash) : false;
+        if (!ok) {
+          return NextResponse.json(
+            { error: "Kata sandi saat ini salah atau belum diisi." },
+            { status: 403 }
+          );
+        }
+      }
+      revokeOtherSessions = true;
       if (newPassword.length < 6) {
         return NextResponse.json(
           { error: "Kata sandi baru minimal 6 karakter." },
@@ -51,6 +69,13 @@ export async function PATCH(req: Request) {
         organization: true,
       },
     });
+
+    if (revokeOtherSessions) {
+      const currentToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+      await prisma.session.deleteMany({
+        where: { userId: user.id, ...(currentToken ? { token: { not: currentToken } } : {}) },
+      });
+    }
 
     return NextResponse.json({ user: updated });
   } catch (err) {

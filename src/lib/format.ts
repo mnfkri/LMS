@@ -27,7 +27,19 @@ export function parsePricingTiers(json?: string | null, fallbackPrice = 0): Pric
   if (json) {
     try {
       const parsed = JSON.parse(json);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        // Sanitize: never trust shape/price from stored JSON (negative or non-numeric prices break checkout).
+        const clean: PricingTier[] = parsed
+          .filter((t) => t && typeof t === "object")
+          .map((t) => ({
+            key: String(t.key ?? "").trim(),
+            label: String(t.label ?? "").trim() || "Reguler",
+            price: Number.isFinite(Number(t.price)) ? Math.max(0, Math.round(Number(t.price))) : NaN,
+            note: String(t.note ?? ""),
+          }))
+          .filter((t) => t.key && Number.isFinite(t.price));
+        if (clean.length > 0) return clean;
+      }
     } catch {
       // ignore invalid json
     }

@@ -45,6 +45,7 @@ export default async function CourseDetailPage({
   if (!course) notFound();
 
   const isStaff = user?.role === "ADMIN" || user?.role === "INSTRUCTOR";
+  if (!course.published && !isStaff) notFound();
   const [enrollment, pendingOrder] = user
     ? await Promise.all([
         prisma.enrollment.findUnique({

@@ -17,6 +17,7 @@ export default async function CheckoutPage({
   const { slug } = await params;
   const course = await prisma.course.findUnique({ where: { slug } });
   if (!course) notFound();
+  if (!course.published && user.role !== "ADMIN" && user.role !== "INSTRUCTOR") notFound();
 
   const existingEnrollment = await prisma.enrollment.findUnique({
     where: { userId_courseId: { userId: user.id, courseId: course.id } },

@@ -15,7 +15,7 @@ import {
   Clock,
   ExternalLink,
 } from "lucide-react";
-import { toVideoEmbedUrl, toPptEmbedUrl, toExcelEmbedUrl } from "@/lib/embeds";
+import { toVideoEmbedUrl, toPptEmbedUrl, toExcelEmbedUrl, safeHttpsUrl } from "@/lib/embeds";
 
 export type PlayerLesson = {
   id: string;
@@ -628,7 +628,7 @@ export function LearningPlayer({
                     </div>
                   </div>
                   <a
-                    href={activeLesson.excelUrl}
+                    href={safeHttpsUrl(activeLesson.excelUrl) ?? undefined}
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-primary btn-sm"

@@ -7,6 +7,33 @@ function isSafeHttpsUrl(url: string): boolean {
   }
 }
 
+const EMBED_HOSTS = new Set([
+  "www.youtube.com",
+  "youtube.com",
+  "www.youtube-nocookie.com",
+  "youtu.be",
+  "player.vimeo.com",
+  "vimeo.com",
+  "drive.google.com",
+  "docs.google.com",
+  "view.officeapps.live.com",
+]);
+
+function isAllowedEmbedHost(url: string): boolean {
+  try {
+    return EMBED_HOSTS.has(new URL(url).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+/** Returns the URL only if it is a well-formed https URL (safe for href / link targets). */
+export function safeHttpsUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const url = raw.trim();
+  return url && isSafeHttpsUrl(url) ? url : null;
+}
+
 export function toVideoEmbedUrl(raw?: string | null): string | null {
   if (!raw) return null;
   const url = raw.trim();
@@ -18,7 +45,7 @@ export function toVideoEmbedUrl(raw?: string | null): string | null {
   }
 
   if (url.includes("youtube.com/embed/") || url.includes("player.vimeo.com/video/")) {
-    return url;
+    return isAllowedEmbedHost(url) ? url : null;
   }
 
   const vimeo = url.match(/vimeo\.com\/(\d+)/);
@@ -31,7 +58,8 @@ export function toVideoEmbedUrl(raw?: string | null): string | null {
     return `https://drive.google.com/file/d/${gDrive[1]}/preview`;
   }
 
-  return url;
+  // Unknown hosts are never embedded (prevents arbitrary third-party pages inside an iframe).
+  return isAllowedEmbedHost(url) ? url : null;
 }
 
 export function toPptEmbedUrl(raw?: string | null): string | null {
@@ -53,7 +81,8 @@ export function toPptEmbedUrl(raw?: string | null): string | null {
     return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
   }
 
-  return url;
+  // Unknown hosts are never embedded (prevents arbitrary third-party pages inside an iframe).
+  return isAllowedEmbedHost(url) ? url : null;
 }
 
 export function toExcelEmbedUrl(raw?: string | null): string | null {
@@ -78,5 +107,6 @@ export function toExcelEmbedUrl(raw?: string | null): string | null {
     return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
   }
 
-  return url;
+  // Unknown hosts are never embedded (prevents arbitrary third-party pages inside an iframe).
+  return isAllowedEmbedHost(url) ? url : null;
 }
