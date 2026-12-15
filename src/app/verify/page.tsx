@@ -1,58 +1,13 @@
-"use client";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { VerifySearchForm } from "./VerifySearchForm";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { ShieldCheck, Search } from "lucide-react";
-
-export default function VerifySearchPage() {
-  const router = useRouter();
-  const [certNo, setCertNo] = useState("");
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const cleaned = certNo.trim().toUpperCase();
-    if (!cleaned) return;
-    router.push(`/verify/${encodeURIComponent(cleaned)}`);
+// Only the manual search form is Admin-only. The result page /verify/[certificateNo]
+// (target of the QR code printed on certificates) must stay public.
+export default async function VerifySearchPage() {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") {
+    redirect(user ? "/dashboard" : "/login");
   }
-
-  return (
-    <div className="section">
-      <div className="container" style={{ maxWidth: 560 }}>
-        <div className="surface-card" style={{ padding: 32 }}>
-          <p className="hero-eyebrow" style={{ marginBottom: 8 }}>
-            Registri Kredensial Publik
-          </p>
-          <h1 style={{ fontFamily: "var(--font-serif)", fontSize: "1.85rem", fontWeight: 500, marginBottom: 8 }}>
-            Verifikasi e-sertifikat Absolfin
-          </h1>
-          <p style={{ fontSize: "0.9rem", color: "var(--ink-secondary)", marginBottom: 24 }}>
-            Masukkan nomor sertifikat yang tertera pada dokumen peserta untuk memeriksa keasliannya secara langsung di database PT Salasa Inovasi Investama.
-          </p>
-
-          <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8 }}>
-            <div className="search-input-wrap" style={{ flex: 1, minWidth: 0 }}>
-              <Search size={16} strokeWidth={1.5} />
-              <input
-                id="input-verify-cert"
-                type="text"
-                className="input"
-                required
-                placeholder="Contoh: ABS-2026-0201"
-                value={certNo}
-                onChange={(e) => setCertNo(e.target.value.toUpperCase())}
-              />
-            </div>
-            <button type="submit" id="btn-verify-cert" className="btn btn-primary">
-              <ShieldCheck size={16} strokeWidth={1.5} />
-              <span>Periksa</span>
-            </button>
-          </form>
-
-          <p style={{ fontSize: "0.8rem", color: "var(--ink-muted)", marginTop: 16 }}>
-            Format nomor sertifikat resmi Absolfin: <code style={{ fontFamily: "var(--font-mono)" }}>ABS-2026-XXXX</code>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+  return <VerifySearchForm />;
 }

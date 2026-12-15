@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { generateCertificateNo } from "@/lib/certificate-no";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { computeCourseProgression } from "@/lib/progression";
@@ -141,8 +142,7 @@ export async function POST(
               })
             : existingCert;
       } else {
-        const count = await prisma.certificate.count();
-        const certNo = `ABS-${new Date().getFullYear()}-${String(count + 201).padStart(4, "0")}`;
+        const certNo = generateCertificateNo();
         certificate = await prisma.certificate.create({
           data: {
             certificateNo: certNo,

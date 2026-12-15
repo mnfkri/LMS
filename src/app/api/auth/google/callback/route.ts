@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
+import { isSuperAdminEmail } from "@/lib/super-admins";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -60,8 +61,13 @@ export async function GET(req: Request) {
       return NextResponse.redirect(new URL("/login?error=google_no_email", origin));
     }
 
-    const SUPER_ADMINS = ["marketingabsolfin@gmail.com", "absolfin88@gmail.com"];
-    const isSuperAdmin = SUPER_ADMINS.includes(email);
+    // Only trust emails that Google itself has verified (guards linking and admin promotion).
+    const emailVerified = profile.email_verified === true || profile.email_verified === "true";
+    if (!emailVerified) {
+      return NextResponse.redirect(new URL("/login?error=google_email_unverified", origin));
+    }
+
+    const isSuperAdmin = isSuperAdminEmail(email);
 
     let user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
@@ -75,15 +81,30 @@ export async function GET(req: Request) {
           segment: isSuperAdmin ? "KORPORAT" : "UMUM",
         },
       });
-    } else if (!user.googleId || (avatarUrl && user.avatarUrl !== avatarUrl) || (isSuperAdmin && user.role !== "ADMIN")) {
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          googleId: user.googleId || googleId,
-          avatarUrl: avatarUrl || user.avatarUrl,
-          ...(isSuperAdmin ? { role: "ADMIN" } : {}),
-        },
-      });
+    } else {
+      const firstLink = !user.googleId;
+      // Super Admins are Google-only: purge any lingering password (possible pre-registration) once.
+      const purgePassword = firstLink || (isSuperAdmin && Boolean(user.passwordHash));
+      if (user.googleId && user.googleId !== googleId) {
+        return NextResponse.redirect(new URL("/login?error=google_failed", origin));
+      }
+      if (purgePassword || (avatarUrl && user.avatarUrl !== avatarUrl) || (isSuperAdmin && user.role !== "ADMIN")) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            googleId: user.googleId || googleId,
+            avatarUrl: avatarUrl || user.avatarUrl,
+            ...(isSuperAdmin ? { role: "ADMIN" } : {}),
+            // Pre-hijack defence: the password on an account that existed before its owner proved
+            // ownership via Google may have been set by someone else (registration has no email
+            // verification). Drop it and revoke all existing sessions on first link.
+            ...(purgePassword ? { passwordHash: null } : {}),
+          },
+        });
+        if (purgePassword) {
+          await prisma.session.deleteMany({ where: { userId: user.id } });
+        }
+      }
     }
 
     await createSession(user.id);

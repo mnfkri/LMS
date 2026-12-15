@@ -1,7 +1,8 @@
 /**
- * Returns true unless NEXT_PUBLIC_DEMO_MODE is explicitly set to "false".
- * Set NEXT_PUBLIC_DEMO_MODE=false in production to disable quick demo logins and instant demo checkout.
+ * Demo mode (instant fake payment) is OPT-IN and never active in production.
+ * Enable locally with NEXT_PUBLIC_DEMO_MODE=true. Anything else (unset, "false", typos) = disabled.
+ * Safe to import from client components: both variables are inlined at build time.
  */
 export function isDemoModeEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+  return process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 }

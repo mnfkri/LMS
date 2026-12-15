@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { generateCertificateNo } from "@/lib/certificate-no";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { computeCourseProgression } from "@/lib/progression";
@@ -65,7 +66,14 @@ export async function POST(req: Request) {
       const progressRow = await prisma.lessonProgress.findUnique({
         where: { userId_lessonId: { userId: user.id, lessonId } },
       });
-      if (progressRow && !progressRow.completed) {
+      if (!progressRow) {
+        // Never opened the lesson (no start timestamp) -> cannot prove minimum watch time.
+        return NextResponse.json(
+          { error: "Buka materi terlebih dahulu dan simak sampai timer selesai sebelum menandai selesai." },
+          { status: 403 }
+        );
+      }
+      if (!progressRow.completed) {
         const elapsedSec = (Date.now() - progressRow.startedAt.getTime()) / 1000;
         const requiredSec = Math.max(0, lesson.minWatchSec - 2);
         if (elapsedSec < requiredSec) {
@@ -106,6 +114,8 @@ export async function POST(req: Request) {
       update: {
         completed,
         completedAt: completed ? new Date() : null,
+        // Re-opening a lesson restarts its watch timer so it can't be re-completed instantly.
+        ...(completed ? {} : { startedAt: new Date() }),
       },
       create: {
         userId: user.id,
@@ -148,8 +158,7 @@ export async function POST(req: Request) {
       if (existingCert) {
         certificate = existingCert;
       } else {
-        const count = await prisma.certificate.count();
-        const certNo = `ABS-${new Date().getFullYear()}-${String(count + 201).padStart(4, "0")}`;
+        const certNo = generateCertificateNo();
         certificate = await prisma.certificate.create({
           data: {
             certificateNo: certNo,

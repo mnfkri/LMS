@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
+import { isSuperAdminEmail } from "@/lib/super-admins";
 
 const VALID_SEGMENTS = ["UMUM", "MAHASISWA", "KORPORAT"];
 
@@ -18,6 +19,14 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: "Nama, email valid, dan kata sandi minimal 6 karakter wajib diisi." },
         { status: 400 }
+      );
+    }
+
+    // Email is not verified at registration, so reserved admin addresses can only be claimed via Google.
+    if (isSuperAdminEmail(email)) {
+      return NextResponse.json(
+        { error: "Email ini hanya dapat masuk menggunakan 'Lanjutkan dengan Google'." },
+        { status: 403 }
       );
     }
 

@@ -71,20 +71,26 @@ export default async function LearnCoursePage({
     id: m.id,
     title: m.title,
     order: m.order,
-    lessons: m.lessons.map((l) => ({
-      id: l.id,
-      title: l.title,
-      order: l.order,
-      type: l.type,
-      durationMin: l.durationMin,
-      minWatchSec: l.minWatchSec,
-      content: l.content,
-      videoUrl: l.videoUrl,
-      pptUrl: l.pptUrl,
-      excelUrl: l.excelUrl,
-      excelLabel: l.excelLabel,
-      attachmentName: l.attachmentName,
-    })),
+    lessons: m.lessons.map((l) => {
+      // Never ship media/content of locked lessons to the browser (sequential lock must hold server-side).
+      const open = progression.unlockedLessonIds.includes(l.id);
+      return {
+        id: l.id,
+        title: l.title,
+        order: l.order,
+        type: l.type,
+        durationMin: l.durationMin,
+        minWatchSec: l.minWatchSec,
+        content: open ? l.content : "",
+        videoUrl: open ? l.videoUrl : null,
+        pptUrl: open ? l.pptUrl : null,
+        excelUrl: open ? l.excelUrl : null,
+        excelLabel: open ? l.excelLabel : null,
+        attachmentName: open ? l.attachmentName : null,
+        locked: !open,
+        hasExcel: Boolean(l.excelUrl),
+      };
+    }),
   }));
 
   return (

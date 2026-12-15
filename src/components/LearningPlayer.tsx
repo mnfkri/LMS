@@ -30,7 +30,15 @@ export type PlayerLesson = {
   excelUrl: string | null;
   excelLabel: string | null;
   attachmentName: string | null;
+  /** True when media/content was withheld by the server because the lesson was still locked. */
+  locked?: boolean;
+  hasExcel?: boolean;
 };
+
+type LessonDetails = Pick<
+  PlayerLesson,
+  "content" | "videoUrl" | "pptUrl" | "excelUrl" | "excelLabel" | "attachmentName"
+>;
 
 export type PlayerModule = {
   id: string;
@@ -191,9 +199,15 @@ export function LearningPlayer({
   hasQuiz: boolean;
   initialCertificateId: string | null;
 }) {
+  // Media & content of locked lessons are withheld by the server; they are fetched on unlock.
+  const [lessonDetails, setLessonDetails] = useState<Record<string, LessonDetails>>({});
+
   const flatLessons = useMemo(
-    () => modules.flatMap((m) => m.lessons),
-    [modules]
+    () =>
+      modules
+        .flatMap((m) => m.lessons)
+        .map((l) => (lessonDetails[l.id] ? { ...l, ...lessonDetails[l.id], locked: false } : l)),
+    [modules, lessonDetails]
   );
 
   const [completedLessons, setCompletedLessons] = useState<string[]>(initialCompletedLessonIds);
@@ -231,6 +245,26 @@ export function LearningPlayer({
     else if (excelEmbed) setMediaTab("excel");
     else setMediaTab("notes");
   }, [activeLesson?.id, Boolean(videoEmbed), Boolean(pptEmbed), Boolean(excelEmbed)]);
+
+  useEffect(() => {
+    if (!activeLesson?.locked) return;
+    if (!unlockedLessons.includes(activeLesson.id)) return;
+    let cancelled = false;
+    const id = activeLesson.id;
+    fetch(`/api/lessons/${id}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("forbidden"))))
+      .then((data) => {
+        if (!cancelled && data.lesson) {
+          setLessonDetails((prev) => ({ ...prev, [id]: data.lesson }));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLockToast("Gagal memuat materi. Muat ulang halaman.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLesson?.id, activeLesson?.locked, unlockedLessons]);
 
   const [remainingSec, setRemainingSec] = useState<number>(0);
 
@@ -380,7 +414,7 @@ export function LearningPlayer({
                         <span style={{ display: "block" }}>{lesson.title}</span>
                         <span style={{ fontSize: "0.74rem", color: "var(--ink-muted)" }}>
                           {lesson.durationMin} mnt
-                          {lesson.excelUrl ? " · +Excel" : ""}
+                          {lesson.hasExcel ?? Boolean(lesson.excelUrl) ? " · +Excel" : ""}
                           {!unlocked ? " · Terkunci" : ""}
                         </span>
                       </span>
@@ -619,7 +653,11 @@ export function LearningPlayer({
             {/* STAGE 4: RINGKASAN MATERI */}
             {mediaTab === "notes" && (
               <div className="surface-card" style={{ padding: "24px 28px", marginBottom: 24 }}>
-                <div className="lesson-prose">{renderFormattedContent(activeLesson.content)}</div>
+                {activeLesson.locked ? (
+                  <p style={{ color: "var(--ink-secondary)" }}>Memuat materi…</p>
+                ) : (
+                  <div className="lesson-prose">{renderFormattedContent(activeLesson.content)}</div>
+                )}
               </div>
             )}
 
