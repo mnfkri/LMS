@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidateCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -64,6 +65,7 @@ export async function PATCH(
       },
     });
 
+    invalidateCatalog();
     return NextResponse.json({ lesson: updated });
   } catch (err) {
     console.error("Update lesson error:", err);

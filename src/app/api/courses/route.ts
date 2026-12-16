@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidateCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/format";
@@ -134,6 +135,7 @@ export async function POST(req: Request) {
       },
     });
 
+    invalidateCatalog();
     return NextResponse.json({ course }, { status: 201 });
   } catch (err) {
     console.error("Create course error:", err);

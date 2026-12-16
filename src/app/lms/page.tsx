@@ -1,21 +1,14 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { getPublicCourses } from "@/lib/catalog";
 import { CourseCatalog, type CatalogCourse } from "@/components/CourseCatalog";
 
 export default async function LmsCatalogPage() {
   const user = await getCurrentUser();
 
   const [courses, userEnrollments, pendingOrders] = await Promise.all([
-    prisma.course.findMany({
-      where: { published: true },
-      include: {
-        instructor: { select: { name: true } },
-        modules: { include: { _count: { select: { lessons: true } } } },
-        _count: { select: { enrollments: true } },
-      },
-      orderBy: { createdAt: "asc" },
-    }),
+    getPublicCourses(),
     user
       ? prisma.enrollment.findMany({
           where: { userId: user.id },
@@ -34,20 +27,7 @@ export default async function LmsCatalogPage() {
   const pendingSet = new Set(pendingOrders.map((o) => o.courseId));
 
   const catalogCourses: CatalogCourse[] = courses.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    code: c.code,
-    title: c.title,
-    subtitle: c.subtitle,
-    level: c.level,
-    audience: c.audience,
-    category: c.category,
-    durationHours: c.durationHours,
-    price: c.price,
-    thumbnail: c.thumbnail,
-    instructorName: c.instructor.name,
-    lessonCount: c.modules.reduce((acc, m) => acc + m._count.lessons, 0),
-    enrollmentCount: c._count.enrollments,
+    ...c,
     userProgressPct: progressMap.has(c.id) ? (progressMap.get(c.id) ?? 0) : null,
     hasPendingOrder: pendingSet.has(c.id),
   }));

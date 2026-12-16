@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidateCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -83,6 +84,7 @@ export async function POST(req: Request) {
       },
     });
 
+    invalidateCatalog();
     return NextResponse.json({ trainer }, { status: 201 });
   } catch (err) {
     console.error("Create trainer error:", err);

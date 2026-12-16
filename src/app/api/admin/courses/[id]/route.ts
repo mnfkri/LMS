@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidateCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { extractDriveFolderId, lockDriveFolderFiles } from "@/lib/google-drive";
@@ -51,6 +52,7 @@ export async function PATCH(
       });
     }
 
+    invalidateCatalog();
     return NextResponse.json({ course: updated });
   } catch (err) {
     console.error("Update course error:", err);
@@ -84,6 +86,7 @@ export async function DELETE(
     }
 
     await prisma.course.delete({ where: { id } });
+    invalidateCatalog();
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Delete course error:", err);

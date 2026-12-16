@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck, GraduationCap, Building2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getPublicCourses, getActiveTrainers, getPublicStats } from "@/lib/catalog";
 import { getCurrentUser } from "@/lib/auth";
 import { CourseCatalog, type CatalogCourse } from "@/components/CourseCatalog";
 import { FacultyShowcase } from "@/components/FacultyShowcase";
@@ -19,65 +20,31 @@ const CORPORATE_CLIENTS = [
 export default async function HomePage() {
   const user = await getCurrentUser();
 
-  const [courses, trainers, totalStudents, totalCertificates, userEnrollments, pendingOrders] =
-    await Promise.all([
-      prisma.course.findMany({
-        where: { published: true },
-        include: {
-          instructor: { select: { name: true } },
-          modules: { include: { _count: { select: { lessons: true } } } },
-          _count: { select: { enrollments: true } },
-        },
-        orderBy: { createdAt: "asc" },
-      }),
-      prisma.trainerProfile.findMany({
-        where: { isActive: true },
-        select: {
-          id: true,
-          name: true,
-          title: true,
-          licenses: true,
-          bio: true,
-          expertise: true,
-          photoUrl: true,
-          linkedinUrl: true,
-        },
-        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-      }),
-      prisma.user.count({ where: { role: "STUDENT" } }),
-      prisma.certificate.count(),
-      user
-        ? prisma.enrollment.findMany({
-            where: { userId: user.id },
-            select: { courseId: true, progressPct: true },
-          })
-        : Promise.resolve([]),
-      user
-        ? prisma.order.findMany({
-            where: { userId: user.id, status: "PENDING" },
-            select: { courseId: true },
-          })
-        : Promise.resolve([]),
-    ]);
+  // Public, visitor-independent data comes from a 5-minute cache; only the personal part hits the DB.
+  const [courses, trainers, stats, userEnrollments, pendingOrders] = await Promise.all([
+    getPublicCourses(),
+    getActiveTrainers(),
+    getPublicStats(),
+    user
+      ? prisma.enrollment.findMany({
+          where: { userId: user.id },
+          select: { courseId: true, progressPct: true },
+        })
+      : Promise.resolve([]),
+    user
+      ? prisma.order.findMany({
+          where: { userId: user.id, status: "PENDING" },
+          select: { courseId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const { totalStudents, totalCertificates } = stats;
 
   const progressMap = new Map(userEnrollments.map((e) => [e.courseId, e.progressPct]));
   const pendingSet = new Set(pendingOrders.map((o) => o.courseId));
 
   const catalogCourses: CatalogCourse[] = courses.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    code: c.code,
-    title: c.title,
-    subtitle: c.subtitle,
-    level: c.level,
-    audience: c.audience,
-    category: c.category,
-    durationHours: c.durationHours,
-    price: c.price,
-    thumbnail: c.thumbnail,
-    instructorName: c.instructor.name,
-    lessonCount: c.modules.reduce((acc, m) => acc + m._count.lessons, 0),
-    enrollmentCount: c._count.enrollments,
+    ...c,
     userProgressPct: progressMap.has(c.id) ? (progressMap.get(c.id) ?? 0) : null,
     hasPendingOrder: pendingSet.has(c.id),
   }));
