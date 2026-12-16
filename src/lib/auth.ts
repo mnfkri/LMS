@@ -16,6 +16,10 @@ export type SessionUser = {
 
 export async function createSession(userId: string) {
   const token = crypto.randomBytes(32).toString("hex");
+  // Opportunistic cleanup of expired sessions (~2% of logins) so the table does not grow forever.
+  if (Math.random() < 0.02) {
+    void prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {});
+  }
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
 
   await prisma.session.create({

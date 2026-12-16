@@ -38,6 +38,8 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Course {
@@ -69,6 +71,8 @@ model Course {
   orders           Order[]
   vouchers         Voucher[]
   certificates     Certificate[]
+  @@index([published])
+  @@index([instructorId])
 }
 
 model Order {
@@ -93,6 +97,9 @@ model Order {
   confirmedByName String?
   paidAt          DateTime?
   createdAt       DateTime  @default(now())
+  @@index([userId])
+  @@index([courseId])
+  @@index([status, createdAt])
 }
 
 model Voucher {
@@ -118,6 +125,7 @@ model Module {
   order       Int
   lessons     Lesson[]
   moduleQuiz  ModuleQuiz?
+  @@index([courseId])
 }
 
 model Lesson {
@@ -137,6 +145,7 @@ model Lesson {
   excelLabel     String?
   attachmentName String?
   progress       LessonProgress[]
+  @@index([moduleId])
 }
 
 model ModuleQuiz {
@@ -170,6 +179,7 @@ model ModuleQuizAttempt {
   passed       Boolean
   answersJson  String
   submittedAt  DateTime   @default(now())
+  @@index([userId, moduleQuizId])
 }
 
 model Quiz {
@@ -209,6 +219,7 @@ model Enrollment {
   driveAccessGrantedAt DateTime?
 
   @@unique([userId, courseId])
+  @@index([courseId])
 }
 
 model LessonProgress {
@@ -222,6 +233,7 @@ model LessonProgress {
   completedAt DateTime?
 
   @@unique([userId, lessonId])
+  @@index([lessonId])
 }
 
 model QuizAttempt {
@@ -234,6 +246,7 @@ model QuizAttempt {
   passed      Boolean
   answersJson String
   submittedAt DateTime @default(now())
+  @@index([userId, quizId])
 }
 
 model Certificate {
@@ -249,6 +262,7 @@ model Certificate {
   issuedAt      DateTime @default(now())
 
   @@unique([userId, courseId])
+  @@index([courseId])
 }
 
 model TrainerProfile {

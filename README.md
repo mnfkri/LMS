@@ -14,20 +14,31 @@ Platform Learning Management System (LMS) berbasis web untuk pelatihan pasar mod
 
 - **Framework**: Next.js (App Router, TypeScript)
 - **Styling**: Vanilla CSS Design System (`src/app/globals.css`)
-- **Database**: SQLite + Prisma ORM (`prisma/schema.prisma`)
+- **Database**: PostgreSQL (mis. Neon) + Prisma ORM (`prisma/schema.prisma`)
 
 ## Menjalankan Secara Lokal
 
 ```bash
+cp .env.example .env        # isi DATABASE_URL (PostgreSQL) dan variabel lain
 npm install
-npx prisma generate
-npx prisma db push
-npx tsx prisma/seed.ts
+npx prisma db push          # buat/sinkronkan tabel
+npx tsx prisma/seed.ts      # data contoh (HANYA untuk lokal/dev)
 npm run dev
 ```
 
-## Akun Demo (Sandi: `absolfin123`)
+Variabel lingkungan dijelaskan di `.env.example`. Setelah `git pull` yang mengubah `prisma/schema.prisma`, jalankan ulang `npx prisma db push`.
 
-- **Peserta (Mahasiswa)**: `peserta@absolfin.id`
-- **Instruktur**: `instruktur@absolfin.id`
-- **Admin**: `admin@absolfin.id`
+## Pengujian
+
+```bash
+npm test          # unit test fungsi inti (progres berurutan, embed, format harga, nomor sertifikat)
+npm run lint
+npx tsc --noEmit
+```
+
+## Keamanan singkat
+
+- Login Google wajib `email_verified`; akun Super Admin diatur lewat `SUPER_ADMIN_EMAILS` dan hanya bisa masuk via Google.
+- Mode demo (pembayaran simulasi) hanya aktif jika `NEXT_PUBLIC_DEMO_MODE=true` dan bukan produksi.
+- Rate limit disimpan di tabel `RateLimit` (Postgres) sehingga berlaku lintas instance.
+- Jangan jalankan `prisma/seed.ts` di produksi (membuat akun dengan sandi contoh).
