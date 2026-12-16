@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { invalidateCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
+import { parseSegment, parseCourseLevel } from "@/lib/enums";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/format";
 
@@ -11,8 +12,11 @@ export async function GET(req: Request) {
   const q = searchParams.get("q")?.trim();
 
   const where: Record<string, unknown> = { published: true };
-  if (audience && audience !== "ALL") where.audience = audience;
-  if (level && level !== "ALL") where.level = level;
+  // Enum columns: ignore unknown filter values instead of letting Prisma throw.
+  const audienceFilter = parseSegment(audience);
+  const levelFilter = parseCourseLevel(level);
+  if (audienceFilter) where.audience = audienceFilter;
+  if (levelFilter) where.level = levelFilter;
 
   const courses = await prisma.course.findMany({
     where,

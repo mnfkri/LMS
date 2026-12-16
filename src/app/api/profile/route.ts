@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import type { Segment } from "@prisma/client";
+import { parseSegment } from "@/lib/enums";
 import { cookies } from "next/headers";
 import { getCurrentUser, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-const VALID_SEGMENTS = ["UMUM", "MAHASISWA", "KORPORAT"];
 
 export async function PATCH(req: Request) {
   try {
@@ -16,7 +17,7 @@ export async function PATCH(req: Request) {
 
     const body = await req.json();
     const name = String(body.name || "").trim();
-    const segment = VALID_SEGMENTS.includes(body.segment) ? body.segment : user.segment;
+    const segment = parseSegment(body.segment) ?? (parseSegment(user.segment) as Segment);
     const organization = body.organization !== undefined ? String(body.organization).trim() || null : user.organization;
     const newPassword = body.newPassword ? String(body.newPassword) : "";
 
@@ -26,7 +27,7 @@ export async function PATCH(req: Request) {
 
     const updateData: {
       name: string;
-      segment: string;
+      segment: Segment;
       organization: string | null;
       passwordHash?: string;
     } = { name, segment, organization };

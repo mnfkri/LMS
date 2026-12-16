@@ -28,6 +28,17 @@ npm run dev
 
 Variabel lingkungan dijelaskan di `.env.example`. Setelah `git pull` yang mengubah `prisma/schema.prisma`, jalankan ulang `npx prisma db push`.
 
+## Upgrade database yang sudah berisi data
+
+Kolom `role`, `segment`, `level`, `audience`, `status`, `paymentMethod`, dan `type` kini berupa enum PostgreSQL. Untuk database **yang sudah ada datanya**, jalankan skrip ini SEBELUM `npx prisma db push` (backup/branch dulu):
+
+```bash
+psql "$DATABASE_URL" -f prisma/sql/001_string_to_enums.sql
+npx prisma db push
+```
+
+Skrip berhenti tanpa mengubah apa pun jika ada nilai di luar daftar yang diizinkan. Database baru/kosong tidak perlu skrip ini.
+
 ## Pengujian
 
 ```bash
