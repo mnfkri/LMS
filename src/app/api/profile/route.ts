@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { getCurrentUser, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const VALID_SEGMENTS = ["UMUM", "MAHASISWA", "KORPORAT"];
 
@@ -32,6 +33,13 @@ export async function PATCH(req: Request) {
 
     let revokeOtherSessions = false;
     if (newPassword) {
+      const rl = await checkRateLimit(`pwchange:${user.id}`, 10, 15 * 60 * 1000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil(rl.retryAfterSec / 60)} menit.` },
+          { status: 429 }
+        );
+      }
       // Changing a password requires proving knowledge of the current one (accounts that already have one).
       const existing = await prisma.user.findUnique({
         where: { id: user.id },

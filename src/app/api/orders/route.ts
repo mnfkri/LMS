@@ -50,7 +50,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const rl = checkRateLimit(`order:${user.id}`, 20, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`order:${user.id}`, 20, 15 * 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: "Terlalu banyak percobaan. Coba lagi beberapa menit lagi." },

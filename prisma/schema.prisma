@@ -277,3 +277,12 @@ model QuizSession {
 
   @@unique([userId, quizId])
 }
+
+// Shared (cross-instance) fixed-window rate limiter counters. See src/lib/rate-limit.ts.
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}

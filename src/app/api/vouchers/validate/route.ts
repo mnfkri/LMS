@@ -10,7 +10,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
     }
     // Throttle code guessing (best-effort: in-memory per instance).
-    const rl = checkRateLimit(`voucher:${user.id}`, 15, 10 * 60 * 1000);
+    const rl = await checkRateLimit(`voucher:${user.id}`, 15, 10 * 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: "Terlalu banyak percobaan kode voucher. Coba lagi beberapa menit lagi." },

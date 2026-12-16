@@ -3,11 +3,20 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
 import { isSuperAdminEmail } from "@/lib/super-admins";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const VALID_SEGMENTS = ["UMUM", "MAHASISWA", "KORPORAT"];
 
 export async function POST(req: Request) {
   try {
+    const rl = await checkRateLimit(`register:ip:${getClientIp(req)}`, 10, 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Terlalu banyak pendaftaran dari jaringan ini. Coba lagi dalam ${Math.ceil(rl.retryAfterSec / 60)} menit.` },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
