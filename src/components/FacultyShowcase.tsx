@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDialog } from "@/lib/a11y";
 import { X, ExternalLink, Award, Briefcase } from "lucide-react";
 
 export type PublicTrainer = {
@@ -16,6 +17,7 @@ export type PublicTrainer = {
 
 export function FacultyShowcase({ trainers }: { trainers: PublicTrainer[] }) {
   const [selected, setSelected] = useState<PublicTrainer | null>(null);
+  const dialogRef = useDialog(Boolean(selected), () => setSelected(null));
 
   if (trainers.length === 0) return null;
 
@@ -105,6 +107,7 @@ export function FacultyShowcase({ trainers }: { trainers: PublicTrainer[] }) {
 
       {selected && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={`Detail trainer ${selected.name}`}

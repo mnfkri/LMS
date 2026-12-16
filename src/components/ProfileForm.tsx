@@ -69,7 +69,7 @@ export function ProfileForm({
         Nama lengkap dan instansi di bawah ini akan dicetak pada e-sertifikat kelulusan Anda.
       </p>
 
-      {error && <div className="alert-error">{error}</div>}
+      {error && <div className="alert-error" role="alert">{error}</div>}
       {success && <div className="alert-success">{success}</div>}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>

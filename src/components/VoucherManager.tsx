@@ -115,7 +115,7 @@ export function VoucherManager({ initialVouchers }: { initialVouchers: VoucherIt
             border: "1px solid var(--border-subtle)",
           }}
         >
-          {error && <div className="alert-error">{error}</div>}
+          {error && <div className="alert-error" role="alert">{error}</div>}
           {success && <div className="alert-success">{success}</div>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
             <div className="form-group" style={{ marginBottom: 0 }}>

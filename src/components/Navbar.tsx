@@ -22,6 +22,25 @@ export function Navbar({ user }: { user: SessionUser | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const drawerBtnRef = useRef<HTMLButtonElement>(null);
+
+  // Escape closes the open menu/drawer and gives focus back to its toggle button.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (menuOpen) {
+        setMenuOpen(false);
+        menuBtnRef.current?.focus();
+      } else if (mobileOpen) {
+        setMobileOpen(false);
+        drawerBtnRef.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen, mobileOpen]);
+
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -72,7 +91,7 @@ export function Navbar({ user }: { user: SessionUser | null }) {
         >
           <img
             src="/images/logo-mark.png"
-            alt="Logo Absolfin"
+            alt=""
             style={{
               width: 34,
               height: 34,
@@ -105,8 +124,10 @@ export function Navbar({ user }: { user: SessionUser | null }) {
                 <button
                   type="button"
                   id="nav-user-menu-btn"
+                  ref={menuBtnRef}
                   className="user-pill"
                   aria-expanded={menuOpen}
+                  aria-controls="nav-profile-dropdown"
                   onClick={() => setMenuOpen((v) => !v)}
                   style={{ cursor: "pointer" }}
                 >
@@ -116,7 +137,7 @@ export function Navbar({ user }: { user: SessionUser | null }) {
                 </button>
 
                 {menuOpen && (
-                  <div className="profile-dropdown" role="menu">
+                  <div className="profile-dropdown" id="nav-profile-dropdown">
                     <div className="profile-dropdown-head">
                       <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "var(--ink-primary)" }}>
                         {user.name}
@@ -199,6 +220,8 @@ export function Navbar({ user }: { user: SessionUser | null }) {
           <button
             type="button"
             id="btn-mobile-menu"
+            ref={drawerBtnRef}
+            aria-controls="mobile-nav-drawer"
             className="btn btn-secondary btn-sm mobile-menu-toggle"
             aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
             aria-expanded={mobileOpen}
@@ -210,7 +233,7 @@ export function Navbar({ user }: { user: SessionUser | null }) {
       </div>
 
       {mobileOpen && (
-        <div className="mobile-drawer" role="dialog" aria-label="Menu navigasi mobile">
+        <nav className="mobile-drawer" id="mobile-nav-drawer" aria-label="Menu navigasi mobile">
           <div className="container" style={{ paddingTop: 12, paddingBottom: 16 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 12 }}>
               {primaryLinks.map((item) => (
@@ -287,7 +310,7 @@ export function Navbar({ user }: { user: SessionUser | null }) {
               )}
             </div>
           </div>
-        </div>
+        </nav>
       )}
     </header>
   );

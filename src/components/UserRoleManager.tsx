@@ -89,7 +89,7 @@ export function UserRoleManager({
     <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
       {(error || success) && (
         <div style={{ padding: "16px 20px 0" }}>
-          {error && <div className="alert-error" style={{ marginBottom: 0 }}>{error}</div>}
+          {error && <div className="alert-error" role="alert" style={{ marginBottom: 0 }}>{error}</div>}
           {success && <div className="alert-success" style={{ marginBottom: 0 }}>{success}</div>}
         </div>
       )}

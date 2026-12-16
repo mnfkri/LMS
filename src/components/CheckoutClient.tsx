@@ -294,7 +294,7 @@ export function CheckoutClient({
               Terapkan
             </button>
           </div>
-          {voucherErr && <div className="alert-error" style={{ marginTop: 12, marginBottom: 0 }}>{voucherErr}</div>}
+          {voucherErr && <div className="alert-error" role="alert" style={{ marginTop: 12, marginBottom: 0 }}>{voucherErr}</div>}
           {voucherMsg && <div className="alert-success" style={{ marginTop: 12, marginBottom: 0 }}>{voucherMsg}</div>}
         </div>
 
@@ -441,7 +441,7 @@ export function CheckoutClient({
               </div>
             </div>
 
-            {error && <div className="alert-error">{error}</div>}
+            {error && <div className="alert-error" role="alert">{error}</div>}
 
             <button
               type="submit"

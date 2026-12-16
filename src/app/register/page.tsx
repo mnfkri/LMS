@@ -58,7 +58,7 @@ export default function RegisterPage() {
           Daftar dengan Google atau Email untuk membeli pelatihan &amp; mengakses LMS Absolfin.
         </p>
 
-        {error && <div className="alert-error">{error}</div>}
+        {error && <div className="alert-error" role="alert">{error}</div>}
 
         <a
           href="/api/auth/google"

@@ -70,7 +70,7 @@ function LoginFormInner() {
           Satu akun untuk membeli pelatihan, mengakses video &amp; slide PPT, ujian, dan sertifikat.
         </p>
 
-        {error && <div className="alert-error">{error}</div>}
+        {error && <div className="alert-error" role="alert">{error}</div>}
 
         <a
           href="/api/auth/google"

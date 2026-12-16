@@ -241,7 +241,7 @@ export function QuizRunner({
         </div>
       )}
 
-      {error && <div className="alert-error">{error}</div>}
+      {error && <div className="alert-error" role="alert">{error}</div>}
 
       {!started && !result && (
         <div className="surface-card" style={{ textAlign: "center", padding: 32 }}>
@@ -316,6 +316,7 @@ export function QuizRunner({
                       type="button"
                       disabled={Boolean(result)}
                       id={`quiz-q${qIdx}-opt${optIdx}`}
+                      aria-pressed={selected}
                       className={`quiz-option ${stateClass}`}
                       onClick={() => {
                         const next = [...answers];

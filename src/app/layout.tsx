@@ -41,8 +41,13 @@ export default async function RootLayout({
       className={`${plusJakarta.variable} ${sourceSerif.variable} ${jetbrainsMono.variable}`}
     >
       <body>
+        <a href="#konten-utama" className="skip-link">
+          Lewati ke konten utama
+        </a>
         <Navbar user={user} />
-        <main style={{ flex: 1 }}>{children}</main>
+        <main id="konten-utama" tabIndex={-1} style={{ flex: 1 }}>
+          {children}
+        </main>
         <footer className="site-footer">
           <div className="container footer-inner">
             <div>

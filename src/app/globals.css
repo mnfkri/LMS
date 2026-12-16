@@ -8,12 +8,12 @@
   /* Three Text Roles */
   --ink-primary: #141b24;
   --ink-secondary: #4a5260;
-  --ink-muted: #6b7280;
+  --ink-muted: #5c6370; /* >= 4.5:1 on all paper backgrounds */
 
   /* Brand Accent & Signature Ledger Gold */
   --brand-navy: #10233f;
   --brand-navy-hover: #183258;
-  --brand-gold: #9a6b19;
+  --brand-gold: #8a5f14; /* >= 4.5:1 on paper + gold-soft */
   --brand-gold-soft: #f7f0e2;
 
   /* Semantic Status (Meaning Only) */
@@ -1319,4 +1319,33 @@ img {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Keyboard focus: one visible ring for every interactive element */
+a:focus-visible,
+button:focus-visible,
+[role="tab"]:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--brand-navy);
+  outline-offset: 2px;
+}
+main:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 200;
+  padding: 10px 16px;
+  background: var(--brand-navy);
+  color: #fff;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  transition: top 0.15s;
+}
+.skip-link:focus {
+  top: 12px;
 }

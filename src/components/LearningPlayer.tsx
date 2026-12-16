@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { onTablistKeyDown } from "@/lib/a11y";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -476,7 +477,7 @@ export function LearningPlayer({
       </aside>
 
       <div className="player-main">
-        {lockToast && <div className="alert-error">{lockToast}</div>}
+        {lockToast && <div className="alert-error" role="alert">{lockToast}</div>}
 
         {activeLesson ? (
           <>
@@ -496,7 +497,7 @@ export function LearningPlayer({
             </div>
 
             {/* Video / PPT / Excel Add-On / Notes Switcher Tabs */}
-            <div className="workspace-tabs" role="tablist" style={{ marginBottom: 20 }}>
+            <div className="workspace-tabs" role="tablist" onKeyDown={onTablistKeyDown} style={{ marginBottom: 20 }}>
               <button
                 type="button"
                 role="tab"
