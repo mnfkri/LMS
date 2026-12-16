@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, XCircle, RotateCcw, ArrowLeft } from "lucide-react";
+import { Award, CheckCircle2, XCircle, RotateCcw, ArrowLeft, Timer } from "lucide-react";
 
 type QuizQuestionItem = {
   id: string;
@@ -49,25 +49,58 @@ export function QuizRunner({
 
   const allAnswered = answers.every((a) => a >= 0);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!allAnswered) {
-      setError("Harap jawab seluruh pertanyaan sebelum mengirim ujian.");
-      return;
+  // Server-side exam clock (POST /api/quiz/[id]/start). The browser only mirrors it.
+  const [started, setStarted] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
+  const deadlineRef = useRef<number | null>(null);
+  const answersRef = useRef(answers);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  async function handleStart() {
+    setError("");
+    setStarting(true);
+    try {
+      const res = await fetch(`/api/quiz/${courseId}/start`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Gagal memulai ujian.");
+        return;
+      }
+      if (data.timeLimitMin > 0) {
+        const skew = new Date(data.serverNow).getTime() - Date.now();
+        deadlineRef.current = new Date(data.startedAt).getTime() + data.timeLimitMin * 60_000 - skew;
+        setRemainingSec(Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000)));
+      } else {
+        deadlineRef.current = null;
+        setRemainingSec(null);
+      }
+      setStarted(true);
+    } catch {
+      setError("Koneksi terganggu. Silakan coba lagi.");
+    } finally {
+      setStarting(false);
     }
+  }
+
+  async function submitAnswers(auto: boolean) {
     setError("");
     setSubmitting(true);
     try {
       const res = await fetch(`/api/quiz/${courseId}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify({ answers: answersRef.current }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Gagal memproses ujian.");
+        if (auto || res.status === 403) setStarted(false);
       } else {
         setResult(data);
+        setStarted(false);
       }
     } catch {
       setError("Koneksi terganggu. Silakan coba lagi.");
@@ -76,10 +109,34 @@ export function QuizRunner({
     }
   }
 
+  useEffect(() => {
+    if (!started || deadlineRef.current === null || result) return;
+    const timer = setInterval(() => {
+      const left = Math.max(0, Math.round(((deadlineRef.current as number) - Date.now()) / 1000));
+      setRemainingSec(left);
+      if (left <= 0) {
+        clearInterval(timer);
+        void submitAnswers(true); // time is up: send what has been answered
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [started, result]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!allAnswered) {
+      setError("Harap jawab seluruh pertanyaan sebelum mengirim ujian.");
+      return;
+    }
+    await submitAnswers(false);
+  }
+
   function handleRetry() {
     setAnswers(Array(questions.length).fill(-1));
     setResult(null);
     setError("");
+    setStarted(false); // a new attempt needs a fresh server-side start
   }
 
   return (
@@ -155,6 +212,11 @@ export function QuizRunner({
               </p>
             </div>
 
+            {!result.passed && (
+              <p style={{ fontSize: "0.84rem", color: "var(--ink-secondary)", flexBasis: "100%" }}>
+                Pembahasan dan kunci jawaban tampil setelah Anda lulus. Pelajari kembali materi, lalu ulangi ujian.
+              </p>
+            )}
             <div style={{ display: "flex", gap: 10 }}>
               {result.certificate && (
                 <Link
@@ -181,6 +243,38 @@ export function QuizRunner({
 
       {error && <div className="alert-error">{error}</div>}
 
+      {!started && !result && (
+        <div className="surface-card" style={{ textAlign: "center", padding: 32 }}>
+          <p style={{ color: "var(--ink-secondary)", marginBottom: 16, fontSize: "0.92rem" }}>
+            Waktu pengerjaan {timeLimitMin} menit dihitung oleh server sejak tombol di bawah ditekan,
+            dan tetap berjalan meski halaman dimuat ulang. Maksimal 5 kali percobaan.
+          </p>
+          <button
+            type="button"
+            id="btn-start-quiz"
+            className="btn btn-primary btn-lg"
+            onClick={handleStart}
+            disabled={starting}
+          >
+            <Timer size={18} />
+            <span>{starting ? "Memulai..." : "Mulai ujian"}</span>
+          </button>
+        </div>
+      )}
+
+      {started && remainingSec !== null && !result && (
+        <div
+          role="timer"
+          aria-live="off"
+          className="badge badge-gold"
+          style={{ position: "sticky", top: 72, zIndex: 5, marginBottom: 12, fontFamily: "var(--font-mono)" }}
+        >
+          <Timer size={14} /> Sisa waktu {String(Math.floor(remainingSec / 60)).padStart(2, "0")}:
+          {String(remainingSec % 60).padStart(2, "0")}
+        </div>
+      )}
+
+      {(started || result) && (
       <form onSubmit={handleSubmit}>
         {questions.map((q, qIdx) => {
           const detail = result?.details[qIdx];
@@ -295,6 +389,7 @@ export function QuizRunner({
           </div>
         )}
       </form>
+      )}
     </div>
   );
 }

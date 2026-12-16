@@ -27,6 +27,7 @@ model User {
   lessonProgress     LessonProgress[]
   moduleQuizAttempts ModuleQuizAttempt[]
   quizAttempts       QuizAttempt[]
+  quizSessions       QuizSession[]
   certificates       Certificate[]
 }
 
@@ -180,6 +181,7 @@ model Quiz {
   timeLimitMin Int            @default(20)
   questions    QuizQuestion[]
   attempts     QuizAttempt[]
+  sessions     QuizSession[]
 }
 
 model QuizQuestion {
@@ -262,4 +264,16 @@ model TrainerProfile {
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// Server-side exam clock: created when the participant presses "Mulai ujian", consumed on submit.
+model QuizSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  startedAt DateTime @default(now())
+
+  @@unique([userId, quizId])
 }

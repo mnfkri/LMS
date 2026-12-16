@@ -134,10 +134,8 @@ export async function POST(
       passingScore: mod.moduleQuiz.passingScore,
       correctCount,
       totalQuestions: mod.moduleQuiz.questions.length,
-      // Do not leak the answer key / explanations until the module quiz is passed (blocks brute-force harvesting).
-      details: passed
-        ? details
-        : details.map((d) => ({ questionId: d.questionId, selected: d.selected, isCorrect: d.isCorrect })),
+      // Failed attempts get no per-question feedback so answers cannot be harvested by retrying.
+      details: passed ? details : [],
       progressPct: nextProg.overallProgressPct,
       unlockedLessonIds: nextProg.unlockedLessonIds,
       unlockedModuleQuizIds: nextProg.unlockedModuleQuizIds,
