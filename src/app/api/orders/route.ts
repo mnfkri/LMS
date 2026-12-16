@@ -161,6 +161,7 @@ export async function POST(req: Request) {
             discountAmount,
             finalAmount,
             voucherCode: appliedVoucherCode,
+            voucherReserved: Boolean(appliedVoucherId),
             status: isInstantPaid ? "PAID" : "PENDING",
             paymentMethod,
             paymentNote,

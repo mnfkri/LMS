@@ -38,7 +38,7 @@ export async function PATCH(
         where: { id, status: "PENDING" },
         data: { status: "CANCELLED", confirmedByName: user.name },
       });
-      if (res.count === 1 && order.voucherCode) {
+      if (res.count === 1 && order.voucherCode && order.voucherReserved) {
         await tx.$executeRaw`
           UPDATE "Voucher" SET "usedCount" = "usedCount" - 1
           WHERE "code" = ${order.voucherCode} AND "usedCount" > 0`;

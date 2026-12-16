@@ -82,6 +82,9 @@ model Order {
   discountAmount Int       @default(0)
   finalAmount    Int
   voucherCode    String?
+  // true once this order holds a slot in Voucher.usedCount. Orders created before the reservation
+  // logic (default false) never reserved one, so cancel must not release it and confirm must claim it.
+  voucherReserved Boolean  @default(false)
   status         String    @default("PENDING") // PENDING | PAID | CANCELLED
   paymentMethod  String    @default("TRANSFER_MANUAL") // TRANSFER_MANUAL | DEMO_INSTANT | VOUCHER_100
   paymentNote     String?
