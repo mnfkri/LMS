@@ -43,6 +43,12 @@ enum VerifiedType {
   DOSEN
 }
 
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum LessonType {
   VIDEO
   PPT
@@ -74,6 +80,7 @@ model User {
   quizAttempts       QuizAttempt[]
   quizSessions       QuizSession[]
   certificates       Certificate[]
+  verifications      AccountVerification[]
 }
 
 model Session {
@@ -344,4 +351,55 @@ model RateLimit {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+// Document-based account verification (Mahasiswa / Dosen). Files live in a private Google Drive
+// folder and are deleted `filesDeleteAt` (30 days after the decision); the record itself is kept.
+model AccountVerification {
+  id             String              @id @default(cuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           VerifiedType
+  status         VerificationStatus  @default(PENDING)
+  nidn           String?
+  consentAt      DateTime
+  submittedAt    DateTime            @default(now())
+  decidedAt      DateTime?
+  decidedById    String?
+  decidedByName  String?
+  rejectReason   String?
+  filesDeleteAt  DateTime?
+  filesDeletedAt DateTime?
+  files          VerificationFile[]
+  audits         VerificationAudit[]
+
+  @@index([userId, status])
+  @@index([status, submittedAt])
+  @@index([filesDeleteAt])
+}
+
+model VerificationFile {
+  id             String              @id @default(cuid())
+  verificationId String
+  verification   AccountVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  kind           String
+  driveFileId    String?
+  name           String
+  mime           String
+  size           Int
+  createdAt      DateTime            @default(now())
+
+  @@index([verificationId])
+}
+
+model VerificationAudit {
+  id             String              @id @default(cuid())
+  verificationId String
+  verification   AccountVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  actorId        String?
+  actorName      String
+  action         String
+  createdAt      DateTime            @default(now())
+
+  @@index([verificationId])
 }

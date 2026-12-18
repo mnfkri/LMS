@@ -37,3 +37,8 @@ export function eligibleTiers<T extends Pick<PricingTier, "key" | "requires">>(
     return need === null || need === verified;
   });
 }
+
+/** Renewal opens 30 days before an active verification expires. */
+export function canRenewVerification(verifiedUntil: Date | null | undefined, now = new Date()): boolean {
+  return Boolean(verifiedUntil && verifiedUntil.getTime() <= now.getTime() + 30 * 86400000);
+}

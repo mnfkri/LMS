@@ -19,6 +19,7 @@ import { UserRoleManager } from "@/components/UserRoleManager";
 import { AdminDriveAccessButton } from "@/components/AdminDriveAccessButton";
 import { CourseRowActions } from "@/components/CourseRowActions";
 import { TrainerManager } from "@/components/TrainerManager";
+import { VerificationQueue } from "@/components/VerificationQueue";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -315,6 +316,7 @@ export default async function DashboardPage() {
     vouchers,
     certificateCount,
     trainers,
+    pendingVerifications,
   ] = await Promise.all([
     isAdmin ? prisma.user.count({ where: { role: "STUDENT" } }) : Promise.resolve(0),
     isAdmin
@@ -382,6 +384,17 @@ export default async function DashboardPage() {
     }),
     isAdmin
       ? prisma.trainerProfile.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] })
+      : Promise.resolve([]),
+    isAdmin
+      ? prisma.accountVerification.findMany({
+          where: { status: "PENDING" },
+          orderBy: { submittedAt: "asc" },
+          take: 100,
+          include: {
+            user: { select: { name: true, email: true, organization: true } },
+            files: { select: { id: true, kind: true } },
+          },
+        })
       : Promise.resolve([]),
   ]);
 
@@ -587,6 +600,25 @@ export default async function DashboardPage() {
                   createdAt: u.createdAt.toISOString(),
                 }))}
                 currentAdminId={user.id}
+              />
+            ),
+          },
+          {
+            id: "verifications",
+            label: "Verifikasi akun",
+            count: pendingVerifications.length,
+            content: (
+              <VerificationQueue
+                items={pendingVerifications.map((v) => ({
+                  id: v.id,
+                  userName: v.user.name,
+                  userEmail: v.user.email,
+                  organization: v.user.organization,
+                  type: v.type,
+                  nidn: v.nidn,
+                  submittedAt: v.submittedAt.toISOString(),
+                  files: v.files,
+                }))}
               />
             ),
           },

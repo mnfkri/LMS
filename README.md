@@ -47,6 +47,10 @@ Paket harga `mahasiswa` dan `dosen` kini ditegakkan di server: hanya akun dengan
 psql "$DATABASE_URL" -f prisma/sql/002_reset_unverified_segments.sql   # setelah npx prisma db push
 ```
 
+### Fase 2: unggah dokumen & antrean Admin
+
+Pengguna mengunggah dokumen di **Profil → Verifikasi Mahasiswa/Dosen** (Mahasiswa: transkrip/KTM + KRS; Dosen: surat mengajar + NIDN/NIDK). Admin meninjau di tab **Verifikasi akun** (dokumen dibuka lewat endpoint terautentikasi, tidak pernah dibagikan di Drive); persetujuan berlaku 12 bulan, penolakan wajib beralasan, maksimal 3 penolakan. Dokumen dihapus 30 hari setelah keputusan oleh job harian `/api/cron/verification-retention` (`vercel.json`). Env yang dibutuhkan: `GOOGLE_VERIFICATION_FOLDER_ID` (folder privat, sebaiknya di **Shared Drive** karena service account tidak punya kuota penyimpanan sendiri) dan `CRON_SECRET`. Jalankan `npx prisma db push` (tabel baru, aman).
+
 ## Pengujian
 
 ```bash
