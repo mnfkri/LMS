@@ -403,3 +403,11 @@ model VerificationAudit {
 
   @@index([verificationId])
 }
+
+// Admin-editable site content (public statistics etc.). One JSON document per key.
+model SiteSetting {
+  key           String   @id
+  valueJson     String
+  updatedAt     DateTime @updatedAt
+  updatedByName String?
+}

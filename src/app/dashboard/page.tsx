@@ -20,6 +20,8 @@ import { AdminDriveAccessButton } from "@/components/AdminDriveAccessButton";
 import { CourseRowActions } from "@/components/CourseRowActions";
 import { TrainerManager } from "@/components/TrainerManager";
 import { VerificationQueue } from "@/components/VerificationQueue";
+import { SiteStatsEditor } from "@/components/SiteStatsEditor";
+import { getSiteStats } from "@/lib/catalog";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -317,6 +319,7 @@ export default async function DashboardPage() {
     certificateCount,
     trainers,
     pendingVerifications,
+    siteStatsRow,
   ] = await Promise.all([
     isAdmin ? prisma.user.count({ where: { role: "STUDENT" } }) : Promise.resolve(0),
     isAdmin
@@ -396,7 +399,9 @@ export default async function DashboardPage() {
           },
         })
       : Promise.resolve([]),
+    isAdmin ? prisma.siteSetting.findUnique({ where: { key: "stats" } }) : Promise.resolve(null),
   ]);
+  const siteStats = isAdmin ? await getSiteStats() : null;
 
   // Only the certificates that belong to the enrollments being displayed.
   const certificates =
@@ -621,6 +626,17 @@ export default async function DashboardPage() {
                 }))}
               />
             ),
+          },
+          {
+            id: "site-stats",
+            label: "Statistik situs",
+            content: siteStats ? (
+              <SiteStatsEditor
+                initial={siteStats}
+                alumniTotal={siteStats.alumniTotal}
+                updatedBy={siteStatsRow?.updatedByName ?? null}
+              />
+            ) : null,
           },
           {
             id: "trainers",

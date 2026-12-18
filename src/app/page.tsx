@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck, GraduationCap, Building2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { getPublicCourses, getActiveTrainers, getPublicStats } from "@/lib/catalog";
+import { getPublicCourses, getActiveTrainers, getPublicStats, getSiteStats } from "@/lib/catalog";
+import { formatIdNumber, formatPercent } from "@/lib/site-stats";
 import { getCurrentUser } from "@/lib/auth";
 import { CourseCatalog, type CatalogCourse } from "@/components/CourseCatalog";
 import { FacultyShowcase } from "@/components/FacultyShowcase";
@@ -21,10 +22,11 @@ export default async function HomePage() {
   const user = await getCurrentUser();
 
   // Public, visitor-independent data comes from a 5-minute cache; only the personal part hits the DB.
-  const [courses, trainers, stats, userEnrollments, pendingOrders] = await Promise.all([
+  const [courses, trainers, stats, siteStats, userEnrollments, pendingOrders] = await Promise.all([
     getPublicCourses(),
     getActiveTrainers(),
     getPublicStats(),
+    getSiteStats(),
     user
       ? prisma.enrollment.findMany({
           where: { userId: user.id },
@@ -55,7 +57,7 @@ export default async function HomePage() {
         <div className="container hero-grid">
           <div>
             <p className="hero-eyebrow">
-              PT Salasa Inovasi Investama · Standar SKKNI 2024 &amp; LSP IKEPAMI
+              {siteStats.legalName} · Standar SKKNI 2024 &amp; LSP IKEPAMI
             </p>
             <h1 className="hero-title">
               Pelatihan dan sertifikasi pasar modal untuk umum, mahasiswa, dan korporat
@@ -121,6 +123,44 @@ export default async function HomePage() {
               </span>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Trust statistics (admin-editable in Dashboard > Statistik situs) */}
+      <section className="section" aria-label="Capaian Absolfin Academy" style={{ paddingBlock: 32 }}>
+        <div className="container">
+          <div className="hero-metrics" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 24 }}>
+            <div className="metric-item">
+              <span className="metric-value">{formatIdNumber(siteStats.alumniTotal)}+</span>
+              <span className="metric-label">Alumni tersertifikasi</span>
+            </div>
+            <div className="metric-item">
+              <span className="metric-value">{formatPercent(siteStats.passRate)}</span>
+              <span className="metric-label">{siteStats.passRateLabel}</span>
+              <span className="metric-label" style={{ color: "var(--success, #15803d)" }}>{siteStats.passRateNote}</span>
+            </div>
+            <div className="metric-item">
+              <span className="metric-value">{siteStats.yearsExperience} thn</span>
+              <span className="metric-label">Pengalaman pengajar</span>
+            </div>
+            <div className="metric-item">
+              <span className="metric-value">{siteStats.partnerCount}</span>
+              <span className="metric-label">Mitra korporasi</span>
+            </div>
+          </div>
+          <ul style={{ listStyle: "none", padding: 0, margin: "24px 0 0", display: "flex", gap: 24, flexWrap: "wrap" }} aria-label="Kelulusan per program">
+            {siteStats.programRates.map((r) => (
+              <li key={r.code} style={{ minWidth: 160, flex: "1 1 160px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem" }}>
+                  <span>{r.name}</span>
+                  <strong>{formatPercent(r.rate)}</strong>
+                </div>
+                <div style={{ height: 6, background: "var(--border)", borderRadius: 3, marginTop: 4 }}>
+                  <div style={{ width: `${r.rate}%`, height: "100%", background: "var(--brand-navy)", borderRadius: 3 }} />
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 

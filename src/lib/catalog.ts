@@ -1,5 +1,6 @@
 import { unstable_cache, revalidateTag } from "next/cache";
 import { prisma } from "./prisma";
+import { DEFAULT_SITE_STATS, computeAlumni, sanitizeSiteStats, type SiteStats } from "./site-stats";
 
 const TAG = "catalog";
 const TTL_SEC = 300;
@@ -83,6 +84,27 @@ export const getPublicStats = unstable_cache(
     return { totalStudents, totalCertificates };
   },
   ["public-stats"],
+  { revalidate: TTL_SEC, tags: [TAG] }
+);
+
+export async function readSiteStats(): Promise<SiteStats> {
+  const row = await prisma.siteSetting.findUnique({ where: { key: "stats" } });
+  if (!row) return DEFAULT_SITE_STATS;
+  try {
+    return sanitizeSiteStats(JSON.parse(row.valueJson));
+  } catch {
+    return DEFAULT_SITE_STATS;
+  }
+}
+
+/** Marketing numbers shown on the home page: admin-edited settings + live alumni count. Cached 5 min. */
+export const getSiteStats = unstable_cache(
+  async () => {
+    const settings = await readSiteStats();
+    const issued = await prisma.certificate.count({ where: { issuedAt: { gte: new Date(settings.alumniSince) } } });
+    return { ...settings, alumniTotal: computeAlumni(settings.alumniBaseline, issued) };
+  },
+  ["site-stats"],
   { revalidate: TTL_SEC, tags: [TAG] }
 );
 
