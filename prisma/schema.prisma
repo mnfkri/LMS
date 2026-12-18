@@ -7,6 +7,55 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum Segment {
+  UMUM
+  MAHASISWA
+  KORPORAT
+}
+
+enum CourseLevel {
+  PEMULA
+  MENENGAH
+  LANJUTAN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum PaymentMethod {
+  TRANSFER_MANUAL
+  DEMO_INSTANT
+  VOUCHER_100
+}
+
+// Which promo price list an account is verified for (set by an Admin after checking documents).
+enum VerifiedType {
+  MAHASISWA
+  DOSEN
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum LessonType {
+  VIDEO
+  PPT
+  ARTICLE
+  DOCUMENT
+}
+
 model User {
   id                 String              @id @default(cuid())
   name               String
@@ -14,9 +63,11 @@ model User {
   passwordHash       String?
   googleId           String?             @unique
   avatarUrl          String?
-  role               String              @default("STUDENT") // STUDENT | INSTRUCTOR | ADMIN
-  segment            String              @default("UMUM") // UMUM | MAHASISWA | KORPORAT
+  role               UserRole            @default(STUDENT)
+  segment            Segment             @default(UMUM)
   organization       String?
+  verifiedType       VerifiedType?
+  verifiedUntil      DateTime?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
@@ -27,7 +78,9 @@ model User {
   lessonProgress     LessonProgress[]
   moduleQuizAttempts ModuleQuizAttempt[]
   quizAttempts       QuizAttempt[]
+  quizSessions       QuizSession[]
   certificates       Certificate[]
+  verifications      AccountVerification[]
 }
 
 model Session {
@@ -37,6 +90,8 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Course {
@@ -46,8 +101,8 @@ model Course {
   title            String
   subtitle         String
   description      String
-  level            String        @default("PEMULA") // PEMULA | MENENGAH | LANJUTAN
-  audience         String        @default("UMUM") // UMUM | MAHASISWA | KORPORAT
+  level            CourseLevel   @default(PEMULA)
+  audience         Segment       @default(UMUM)
   category         String
   durationHours    Int           @default(10)
   price            Int           @default(0)
@@ -68,6 +123,8 @@ model Course {
   orders           Order[]
   vouchers         Voucher[]
   certificates     Certificate[]
+  @@index([published])
+  @@index([instructorId])
 }
 
 model Order {
@@ -82,13 +139,19 @@ model Order {
   discountAmount Int       @default(0)
   finalAmount    Int
   voucherCode    String?
-  status         String    @default("PENDING") // PENDING | PAID | CANCELLED
-  paymentMethod  String    @default("TRANSFER_MANUAL") // TRANSFER_MANUAL | DEMO_INSTANT | VOUCHER_100
+  // true once this order holds a slot in Voucher.usedCount. Orders created before the reservation
+  // logic (default false) never reserved one, so cancel must not release it and confirm must claim it.
+  voucherReserved Boolean  @default(false)
+  status         OrderStatus @default(PENDING)
+  paymentMethod  PaymentMethod @default(TRANSFER_MANUAL)
   paymentNote     String?
   proofUrl        String?
   confirmedByName String?
   paidAt          DateTime?
   createdAt       DateTime  @default(now())
+  @@index([userId])
+  @@index([courseId])
+  @@index([status, createdAt])
 }
 
 model Voucher {
@@ -114,6 +177,7 @@ model Module {
   order       Int
   lessons     Lesson[]
   moduleQuiz  ModuleQuiz?
+  @@index([courseId])
 }
 
 model Lesson {
@@ -122,7 +186,7 @@ model Lesson {
   module         Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   title          String
   order          Int
-  type           String           @default("VIDEO") // VIDEO | PPT | ARTICLE | DOCUMENT
+  type           LessonType       @default(VIDEO)
   durationMin    Int              @default(15)
   minWatchSec    Int              @default(10)
   isFreePreview  Boolean          @default(false)
@@ -133,6 +197,7 @@ model Lesson {
   excelLabel     String?
   attachmentName String?
   progress       LessonProgress[]
+  @@index([moduleId])
 }
 
 model ModuleQuiz {
@@ -166,6 +231,7 @@ model ModuleQuizAttempt {
   passed       Boolean
   answersJson  String
   submittedAt  DateTime   @default(now())
+  @@index([userId, moduleQuizId])
 }
 
 model Quiz {
@@ -177,6 +243,7 @@ model Quiz {
   timeLimitMin Int            @default(20)
   questions    QuizQuestion[]
   attempts     QuizAttempt[]
+  sessions     QuizSession[]
 }
 
 model QuizQuestion {
@@ -204,6 +271,7 @@ model Enrollment {
   driveAccessGrantedAt DateTime?
 
   @@unique([userId, courseId])
+  @@index([courseId])
 }
 
 model LessonProgress {
@@ -217,6 +285,7 @@ model LessonProgress {
   completedAt DateTime?
 
   @@unique([userId, lessonId])
+  @@index([lessonId])
 }
 
 model QuizAttempt {
@@ -229,6 +298,7 @@ model QuizAttempt {
   passed      Boolean
   answersJson String
   submittedAt DateTime @default(now())
+  @@index([userId, quizId])
 }
 
 model Certificate {
@@ -244,6 +314,7 @@ model Certificate {
   issuedAt      DateTime @default(now())
 
   @@unique([userId, courseId])
+  @@index([courseId])
 }
 
 model TrainerProfile {
@@ -259,4 +330,84 @@ model TrainerProfile {
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// Server-side exam clock: created when the participant presses "Mulai ujian", consumed on submit.
+model QuizSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  startedAt DateTime @default(now())
+
+  @@unique([userId, quizId])
+}
+
+// Shared (cross-instance) fixed-window rate limiter counters. See src/lib/rate-limit.ts.
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+// Document-based account verification (Mahasiswa / Dosen). Files live in a private Google Drive
+// folder and are deleted `filesDeleteAt` (30 days after the decision); the record itself is kept.
+model AccountVerification {
+  id             String              @id @default(cuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           VerifiedType
+  status         VerificationStatus  @default(PENDING)
+  nidn           String?
+  consentAt      DateTime
+  submittedAt    DateTime            @default(now())
+  decidedAt      DateTime?
+  decidedById    String?
+  decidedByName  String?
+  rejectReason   String?
+  filesDeleteAt  DateTime?
+  filesDeletedAt DateTime?
+  files          VerificationFile[]
+  audits         VerificationAudit[]
+
+  @@index([userId, status])
+  @@index([status, submittedAt])
+  @@index([filesDeleteAt])
+}
+
+model VerificationFile {
+  id             String              @id @default(cuid())
+  verificationId String
+  verification   AccountVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  kind           String
+  driveFileId    String?
+  name           String
+  mime           String
+  size           Int
+  createdAt      DateTime            @default(now())
+
+  @@index([verificationId])
+}
+
+model VerificationAudit {
+  id             String              @id @default(cuid())
+  verificationId String
+  verification   AccountVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  actorId        String?
+  actorName      String
+  action         String
+  createdAt      DateTime            @default(now())
+
+  @@index([verificationId])
+}
+
+// Admin-editable site content (public statistics etc.). One JSON document per key.
+model SiteSetting {
+  key           String   @id
+  valueJson     String
+  updatedAt     DateTime @updatedAt
+  updatedByName String?
 }

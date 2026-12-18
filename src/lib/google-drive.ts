@@ -386,3 +386,73 @@ export async function revokeDriveFolderAccess(
     };
   }
 }
+
+// ---------------------------------------------------------------------------
+// Private document storage (account verification). Files are never shared with anyone;
+// they are read back only through authenticated app endpoints using the service account.
+// ---------------------------------------------------------------------------
+
+export function getVerificationFolderId(): string | null {
+  return extractDriveFolderId(process.env.GOOGLE_VERIFICATION_FOLDER_ID);
+}
+
+export function isVerificationStorageConfigured(): boolean {
+  return isGoogleDriveConfigured() && Boolean(getVerificationFolderId());
+}
+
+export async function uploadPrivateFile(params: {
+  name: string;
+  mime: string;
+  data: Buffer;
+}): Promise<string> {
+  const folderId = getVerificationFolderId();
+  if (!folderId || !isGoogleDriveConfigured()) {
+    throw new Error("Penyimpanan dokumen verifikasi belum dikonfigurasi.");
+  }
+  const accessToken = await getServiceAccountAccessToken();
+  const boundary = `b${crypto.randomBytes(12).toString("hex")}`;
+  const meta = JSON.stringify({ name: params.name, parents: [folderId] });
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${params.mime}\r\n\r\n`
+    ),
+    params.data,
+    Buffer.from(`\r\n--${boundary}--`),
+  ]);
+  const res = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": `multipart/related; boundary=${boundary}`,
+      },
+      body: new Uint8Array(body),
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.id) {
+    throw new Error(data?.error?.message || `Upload Google Drive gagal (${res.status})`);
+  }
+  return String(data.id);
+}
+
+export async function downloadPrivateFile(fileId: string): Promise<{ data: ArrayBuffer }> {
+  const accessToken = await getServiceAccountAccessToken();
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (!res.ok) throw new Error(`Download Google Drive gagal (${res.status})`);
+  return { data: await res.arrayBuffer() };
+}
+
+/** Permanently deletes a file. A file that is already gone (404) counts as deleted. */
+export async function deletePrivateFile(fileId: string): Promise<boolean> {
+  const accessToken = await getServiceAccountAccessToken();
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?supportsAllDrives=true`,
+    { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  return res.ok || res.status === 404;
+}

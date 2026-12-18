@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
 
@@ -12,10 +13,16 @@ export type SessionUser = {
   role: string;
   segment: string;
   organization: string | null;
+  verifiedType: "MAHASISWA" | "DOSEN" | null;
+  verifiedUntil: Date | null;
 };
 
 export async function createSession(userId: string) {
   const token = crypto.randomBytes(32).toString("hex");
+  // Opportunistic cleanup of expired sessions (~2% of logins) so the table does not grow forever.
+  if (Math.random() < 0.02) {
+    void prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {});
+  }
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
 
   await prisma.session.create({
@@ -49,7 +56,8 @@ export async function destroySession() {
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
-export async function getCurrentUser(): Promise<SessionUser | null> {
+/** Memoized per request: layout + page + components share ONE session lookup. */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
@@ -65,6 +73,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
           role: true,
           segment: true,
           organization: true,
+          verifiedType: true,
+          verifiedUntil: true,
         },
       },
     },
@@ -77,4 +87,4 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   }
 
   return session.user;
-}
+});

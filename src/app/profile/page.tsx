@@ -5,6 +5,10 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { AUDIENCE_LABELS, ROLE_LABELS, formatDateID } from "@/lib/format";
 import { ProfileForm } from "@/components/ProfileForm";
+import { VerificationPanel, type VerificationView } from "@/components/VerificationPanel";
+import { activeVerification, canRenewVerification } from "@/lib/eligibility";
+import { isVerificationStorageConfigured } from "@/lib/google-drive";
+import { MAX_REJECTIONS } from "@/lib/verification";
 
 export default async function ProfilePage() {
   const sessionUser = await getCurrentUser();
@@ -21,6 +25,8 @@ export default async function ProfilePage() {
         segment: true,
         organization: true,
         googleId: true,
+        verifiedType: true,
+        verifiedUntil: true,
         createdAt: true,
       },
     }),
@@ -29,6 +35,33 @@ export default async function ProfilePage() {
   ]);
 
   if (!user) redirect("/login");
+
+  const [latest, lastApproval] = await Promise.all([
+    prisma.accountVerification.findFirst({ where: { userId: user.id }, orderBy: { submittedAt: "desc" } }),
+    prisma.accountVerification.findFirst({
+      where: { userId: user.id, status: "APPROVED" },
+      orderBy: { decidedAt: "desc" },
+      select: { decidedAt: true },
+    }),
+  ]);
+  const rejections = await prisma.accountVerification.count({
+    where: {
+      userId: user.id,
+      status: "REJECTED",
+      ...(lastApproval?.decidedAt ? { submittedAt: { gt: lastApproval.decidedAt } } : {}),
+    },
+  });
+  const activeType = activeVerification(user);
+  const verificationView: VerificationView = {
+    activeType,
+    activeUntil: activeType && user.verifiedUntil ? user.verifiedUntil.toISOString() : null,
+    canRenewNow: Boolean(activeType) && canRenewVerification(user.verifiedUntil),
+    latest: latest
+      ? { status: latest.status, type: latest.type, rejectReason: latest.rejectReason, submittedAt: latest.submittedAt.toISOString() }
+      : null,
+    rejectionsLeft: Math.max(0, MAX_REJECTIONS - rejections),
+    storageReady: isVerificationStorageConfigured(),
+  };
 
   const initials = user.name
     .split(" ")
@@ -83,6 +116,8 @@ export default async function ProfilePage() {
             </Link>
           </div>
         </div>
+
+        <VerificationPanel view={verificationView} />
 
         <ProfileForm
           initialName={user.name}

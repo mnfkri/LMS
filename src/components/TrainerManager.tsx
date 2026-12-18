@@ -176,7 +176,7 @@ export function TrainerManager({ initialTrainers }: { initialTrainers: AdminTrai
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {errorMsg && <div className="alert-error">{errorMsg}</div>}
+      {errorMsg && <div className="alert-error" role="alert">{errorMsg}</div>}
       {statusMsg && <div className="alert-success">{statusMsg}</div>}
 
       <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>

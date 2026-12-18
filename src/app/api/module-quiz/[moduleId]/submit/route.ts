@@ -134,7 +134,8 @@ export async function POST(
       passingScore: mod.moduleQuiz.passingScore,
       correctCount,
       totalQuestions: mod.moduleQuiz.questions.length,
-      details,
+      // Failed attempts get no per-question feedback so answers cannot be harvested by retrying.
+      details: passed ? details : [],
       progressPct: nextProg.overallProgressPct,
       unlockedLessonIds: nextProg.unlockedLessonIds,
       unlockedModuleQuizIds: nextProg.unlockedModuleQuizIds,

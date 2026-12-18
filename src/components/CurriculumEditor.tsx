@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { onTablistKeyDown } from "@/lib/a11y";
 import { useRouter } from "next/navigation";
 import { PlusCircle, Trash2, Save, ShieldCheck, Pencil, X } from "lucide-react";
 
@@ -351,11 +352,11 @@ export function CurriculumEditor({ course }: { course: EditorCourse }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {errorMsg && <div className="alert-error">{errorMsg}</div>}
+      {errorMsg && <div className="alert-error" role="alert">{errorMsg}</div>}
       {statusMsg && <div className="alert-success">{statusMsg}</div>}
 
       {/* Clean Tab Navigation */}
-      <div className="filter-tabs" role="tablist" aria-label="Navigasi editor materi">
+      <div className="filter-tabs" role="tablist" onKeyDown={onTablistKeyDown} aria-label="Navigasi editor materi">
         <button
           type="button"
           className={`filter-tab ${activeTab === "content" ? "active" : ""}`}

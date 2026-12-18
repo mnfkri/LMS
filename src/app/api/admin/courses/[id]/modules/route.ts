@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidateCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -47,6 +48,7 @@ export async function POST(
       include: { moduleQuiz: true },
     });
 
+    invalidateCatalog();
     return NextResponse.json({ module: created }, { status: 201 });
   } catch (err) {
     console.error("Create module error:", err);

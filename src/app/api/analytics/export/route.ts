@@ -8,7 +8,11 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  // Instructors only see participants of their own courses (same isolation as the editor).
+  const courseScope = user.role === "INSTRUCTOR" ? { course: { instructorId: user.id } } : {};
+
   const enrollments = await prisma.enrollment.findMany({
+    where: courseScope,
     include: {
       user: { select: { name: true, email: true, segment: true, organization: true } },
       course: { select: { title: true, level: true, audience: true } },
@@ -16,7 +20,9 @@ export async function GET() {
     orderBy: { enrolledAt: "desc" },
   });
 
-  const certificates = await prisma.certificate.findMany();
+  const certificates = await prisma.certificate.findMany({
+    where: user.role === "INSTRUCTOR" ? { course: { instructorId: user.id } } : {},
+  });
   const certMap = new Map(
     certificates.map((c) => [`${c.userId}_${c.courseId}`, c])
   );

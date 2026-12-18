@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseUserRole } from "@/lib/enums";
 import { getCurrentUser } from "@/lib/auth";
 
-const VALID_ROLES = ["STUDENT", "INSTRUCTOR", "ADMIN"];
 
 export async function PATCH(
   req: Request,
@@ -21,11 +21,12 @@ export async function PATCH(
     const body = await req.json();
     const role = String(body.role || "");
 
-    if (!VALID_ROLES.includes(role)) {
+    const newRole = parseUserRole(role);
+    if (!newRole) {
       return NextResponse.json({ error: "Peran tidak valid." }, { status: 400 });
     }
 
-    if (id === admin.id && role !== "ADMIN") {
+    if (id === admin.id && newRole !== "ADMIN") {
       return NextResponse.json(
         { error: "Anda tidak dapat menurunkan peran akun Admin Anda sendiri." },
         { status: 400 }
@@ -34,7 +35,7 @@ export async function PATCH(
 
     const updated = await prisma.user.update({
       where: { id },
-      data: { role },
+      data: { role: newRole },
       select: { id: true, name: true, email: true, role: true },
     });
 

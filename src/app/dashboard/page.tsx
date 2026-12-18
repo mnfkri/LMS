@@ -19,6 +19,10 @@ import { UserRoleManager } from "@/components/UserRoleManager";
 import { AdminDriveAccessButton } from "@/components/AdminDriveAccessButton";
 import { CourseRowActions } from "@/components/CourseRowActions";
 import { TrainerManager } from "@/components/TrainerManager";
+import { VerificationQueue } from "@/components/VerificationQueue";
+import { SiteStatsEditor } from "@/components/SiteStatsEditor";
+import { getSiteStats, readSiteContent } from "@/lib/catalog";
+import { SiteContentEditor } from "@/components/SiteContentEditor";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -299,8 +303,26 @@ export default async function DashboardPage() {
 
   // ADMIN & INSTRUCTOR TABBED WORKSPACE (Anti-Scroll)
   const isAdmin = user.role === "ADMIN";
-  const [students, allUsers, courses, enrollments, orders, vouchers, certificates, trainers] = await Promise.all([
-    isAdmin ? prisma.user.findMany({ where: { role: "STUDENT" } }) : Promise.resolve([]),
+  // Lists are capped (most recent first) so the dashboard stays fast as data grows;
+  // KPI numbers come from COUNT/SUM queries, not from list lengths.
+  const LIST_LIMIT = 200;
+  const enrollmentWhere = isAdmin ? {} : { course: { instructorId: user.id } };
+  const [
+    studentCount,
+    allUsers,
+    courses,
+    enrollments,
+    enrollmentCount,
+    recentOrders,
+    pendingOrders,
+    paidAggregate,
+    vouchers,
+    certificateCount,
+    trainers,
+    pendingVerifications,
+    siteStatsRow,
+  ] = await Promise.all([
+    isAdmin ? prisma.user.count({ where: { role: "STUDENT" } }) : Promise.resolve(0),
     isAdmin
       ? prisma.user.findMany({
           select: {
@@ -310,9 +332,12 @@ export default async function DashboardPage() {
             role: true,
             segment: true,
             organization: true,
+            verifiedType: true,
+            verifiedUntil: true,
             createdAt: true,
           },
           orderBy: { createdAt: "desc" },
+          take: 500,
         })
       : Promise.resolve([]),
     prisma.course.findMany({
@@ -324,13 +349,15 @@ export default async function DashboardPage() {
       orderBy: { createdAt: "desc" },
     }),
     prisma.enrollment.findMany({
-      where: isAdmin ? {} : { course: { instructorId: user.id } },
+      where: enrollmentWhere,
       include: {
         user: { select: { name: true, email: true, segment: true, organization: true } },
         course: { select: { title: true, slug: true, level: true, driveFolderId: true } },
       },
       orderBy: { enrolledAt: "desc" },
+      take: LIST_LIMIT,
     }),
+    prisma.enrollment.count({ where: enrollmentWhere }),
     isAdmin
       ? prisma.order.findMany({
           include: {
@@ -338,26 +365,70 @@ export default async function DashboardPage() {
             course: { select: { title: true, code: true } },
           },
           orderBy: { createdAt: "desc" },
+          take: LIST_LIMIT,
         })
       : Promise.resolve([]),
-    isAdmin ? prisma.voucher.findMany({ orderBy: { createdAt: "desc" } }) : Promise.resolve([]),
-    prisma.certificate.findMany({
+    // Every pending order must stay visible (admin action required) even if older than the cap.
+    isAdmin
+      ? prisma.order.findMany({
+          where: { status: "PENDING" },
+          include: {
+            user: { select: { name: true, email: true, segment: true } },
+            course: { select: { title: true, code: true } },
+          },
+          orderBy: { createdAt: "desc" },
+        })
+      : Promise.resolve([]),
+    isAdmin
+      ? prisma.order.aggregate({ where: { status: "PAID" }, _sum: { finalAmount: true } })
+      : Promise.resolve({ _sum: { finalAmount: 0 } }),
+    isAdmin ? prisma.voucher.findMany({ orderBy: { createdAt: "desc" }, take: LIST_LIMIT }) : Promise.resolve([]),
+    prisma.certificate.count({
       where: isAdmin ? {} : { course: { instructorId: user.id } },
     }),
     isAdmin
       ? prisma.trainerProfile.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] })
       : Promise.resolve([]),
+    isAdmin
+      ? prisma.accountVerification.findMany({
+          where: { status: "PENDING" },
+          orderBy: { submittedAt: "asc" },
+          take: 100,
+          include: {
+            user: { select: { name: true, email: true, organization: true } },
+            files: { select: { id: true, kind: true } },
+          },
+        })
+      : Promise.resolve([]),
+    isAdmin ? prisma.siteSetting.findUnique({ where: { key: "stats" } }) : Promise.resolve(null),
   ]);
+  const siteStats = isAdmin ? await getSiteStats() : null;
+  // Editor reads fresh (uncached) data so an admin never edits a stale copy.
+  const siteContent = isAdmin ? await readSiteContent() : null;
+
+  // Only the certificates that belong to the enrollments being displayed.
+  const certificates =
+    enrollments.length > 0
+      ? await prisma.certificate.findMany({
+          where: {
+            userId: { in: [...new Set(enrollments.map((e) => e.userId))] },
+            courseId: { in: [...new Set(enrollments.map((e) => e.courseId))] },
+          },
+        })
+      : [];
+
+  const orders = [
+    ...pendingOrders,
+    ...recentOrders.filter((o) => o.status !== "PENDING"),
+  ].sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime());
 
   const assignableInstructors = allUsers
     .filter((u) => u.role === "INSTRUCTOR" || u.role === "ADMIN")
     .map((u) => ({ id: u.id, name: u.name, email: u.email }));
 
   const certMap = new Map(certificates.map((c) => [`${c.userId}_${c.courseId}`, c]));
-  const pendingOrders = orders.filter((o) => o.status === "PENDING");
-  const totalRevenue = orders
-    .filter((o) => o.status === "PAID")
-    .reduce((acc, o) => acc + o.finalAmount, 0);
+  const pendingCount = pendingOrders.length;
+  const totalRevenue = paidAggregate._sum.finalAmount ?? 0;
 
   const staffTabs = [
     ...(isAdmin
@@ -365,7 +436,7 @@ export default async function DashboardPage() {
           {
             id: "orders",
             label: "Pesanan & pembayaran",
-            count: pendingOrders.length,
+            count: pendingCount,
             content: (
         <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="table-wrap">
@@ -533,11 +604,47 @@ export default async function DashboardPage() {
               <UserRoleManager
                 users={allUsers.map((u) => ({
                   ...u,
+                  verifiedUntil: u.verifiedUntil ? u.verifiedUntil.toISOString() : null,
                   createdAt: u.createdAt.toISOString(),
                 }))}
                 currentAdminId={user.id}
               />
             ),
+          },
+          {
+            id: "verifications",
+            label: "Verifikasi akun",
+            count: pendingVerifications.length,
+            content: (
+              <VerificationQueue
+                items={pendingVerifications.map((v) => ({
+                  id: v.id,
+                  userName: v.user.name,
+                  userEmail: v.user.email,
+                  organization: v.user.organization,
+                  type: v.type,
+                  nidn: v.nidn,
+                  submittedAt: v.submittedAt.toISOString(),
+                  files: v.files,
+                }))}
+              />
+            ),
+          },
+          {
+            id: "site-stats",
+            label: "Statistik situs",
+            content: siteStats ? (
+              <SiteStatsEditor
+                initial={siteStats}
+                alumniTotal={siteStats.alumniTotal}
+                updatedBy={siteStatsRow?.updatedByName ?? null}
+              />
+            ) : null,
+          },
+          {
+            id: "site-content",
+            label: "Konten beranda",
+            content: siteContent ? <SiteContentEditor initial={siteContent} /> : null,
           },
           {
             id: "trainers",
@@ -550,7 +657,7 @@ export default async function DashboardPage() {
     {
       id: "progress",
       label: isAdmin ? "Progres peserta" : "Peserta & progres kelas",
-      count: enrollments.length,
+      count: enrollmentCount,
       content: (
         <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="table-wrap">
@@ -669,12 +776,12 @@ export default async function DashboardPage() {
           <div className="kpi-grid">
             <div className="kpi-card">
               <div className="kpi-label">Total peserta</div>
-              <div className="kpi-value">{students.length}</div>
+              <div className="kpi-value">{studentCount}</div>
             </div>
             <div className="kpi-card">
               <div className="kpi-label">Order menunggu</div>
-              <div className="kpi-value" style={{ color: pendingOrders.length > 0 ? "var(--brand-gold)" : undefined }}>
-                {pendingOrders.length}
+              <div className="kpi-value" style={{ color: pendingCount > 0 ? "var(--brand-gold)" : undefined }}>
+                {pendingCount}
               </div>
             </div>
             <div className="kpi-card">
@@ -685,7 +792,7 @@ export default async function DashboardPage() {
             </div>
             <div className="kpi-card">
               <div className="kpi-label">E-sertifikat</div>
-              <div className="kpi-value">{certificates.length}</div>
+              <div className="kpi-value">{certificateCount}</div>
             </div>
           </div>
         ) : (
@@ -696,18 +803,18 @@ export default async function DashboardPage() {
             </div>
             <div className="kpi-card">
               <div className="kpi-label">Peserta di kelas saya</div>
-              <div className="kpi-value">{enrollments.length}</div>
+              <div className="kpi-value">{enrollmentCount}</div>
             </div>
             <div className="kpi-card">
               <div className="kpi-label">E-sertifikat terbit</div>
-              <div className="kpi-value">{certificates.length}</div>
+              <div className="kpi-value">{certificateCount}</div>
             </div>
           </div>
         )}
 
         <DashboardTabs
           tabs={staffTabs}
-          defaultTab={isAdmin ? (pendingOrders.length > 0 ? "orders" : "curriculum") : "curriculum"}
+          defaultTab={isAdmin ? (pendingCount > 0 ? "orders" : "curriculum") : "curriculum"}
         />
       </div>
     </div>

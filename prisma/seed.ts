@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, CourseLevel, Segment, LessonType } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -682,8 +682,8 @@ Fasilitas margin hanya boleh diberikan untuk efek yang masuk daftar **Efek Margi
         title: c.title,
         subtitle: c.subtitle,
         description: c.description,
-        level: c.level,
-        audience: c.audience,
+        level: c.level as CourseLevel,
+        audience: c.audience as Segment,
         category: c.category,
         durationHours: c.durationHours,
         price: c.price,
@@ -701,7 +701,7 @@ Fasilitas margin hanya boleh diberikan untuk efek yang masuk daftar **Efek Margi
               create: m.lessons.map((l) => ({
                 order: l.order,
                 title: l.title,
-                type: l.type,
+                type: l.type as LessonType,
                 durationMin: l.durationMin,
                 minWatchSec: l.minWatchSec,
                 content: l.content,

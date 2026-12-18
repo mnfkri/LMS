@@ -2,20 +2,22 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
-    const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown";
+    const ip = getClientIp(req);
 
     const body = await req.json();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
 
-    const rl = checkRateLimit(`login:${ip}:${email}`, 10, 15 * 60 * 1000);
+    // Two independent limits: per account (stops guessing from rotating IPs) and per IP (stops spraying many accounts).
+    const [byEmail, byIp] = await Promise.all([
+      checkRateLimit(`login:email:${email}`, 10, 15 * 60 * 1000),
+      checkRateLimit(`login:ip:${ip}`, 30, 15 * 60 * 1000),
+    ]);
+    const rl = !byEmail.allowed ? byEmail : byIp;
     if (!rl.allowed) {
       return NextResponse.json(
         {

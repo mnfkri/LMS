@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X, Eye } from "lucide-react";
+import { useDialog } from "@/lib/a11y";
 
 export function ProofPreviewModal({
   proofUrl,
@@ -11,6 +12,7 @@ export function ProofPreviewModal({
   invoiceNo: string;
 }) {
   const [open, setOpen] = useState(false);
+  const dialogRef = useDialog(open, () => setOpen(false));
 
   return (
     <>
@@ -37,6 +39,7 @@ export function ProofPreviewModal({
 
       {open && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={`Bukti transfer ${invoiceNo}`}

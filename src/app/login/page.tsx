@@ -9,6 +9,7 @@ const ERROR_MAP: Record<string, string> = {
   google_not_configured:
     "Login Google belum dikonfigurasi di server ini. Tambahkan GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET di Environment Variables Vercel, atau gunakan login Email di bawah.",
   google_state_invalid: "Sesi login Google kedaluwarsa. Silakan coba lagi.",
+  google_email_unverified: "Email Google Anda belum terverifikasi. Verifikasi email di akun Google terlebih dahulu.",
   google_failed: "Gagal terhubung ke Google. Silakan coba kembali.",
 };
 
@@ -69,7 +70,7 @@ function LoginFormInner() {
           Satu akun untuk membeli pelatihan, mengakses video &amp; slide PPT, ujian, dan sertifikat.
         </p>
 
-        {error && <div className="alert-error">{error}</div>}
+        {error && <div className="alert-error" role="alert">{error}</div>}
 
         <a
           href="/api/auth/google"

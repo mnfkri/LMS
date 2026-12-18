@@ -1,8 +1,23 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+    }
+    // Throttle code guessing (best-effort: in-memory per instance).
+    const rl = await checkRateLimit(`voucher:${user.id}`, 15, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Terlalu banyak percobaan kode voucher. Coba lagi beberapa menit lagi." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const code = String(body.code || "").trim().toUpperCase();
     const courseId = body.courseId ? String(body.courseId) : null;

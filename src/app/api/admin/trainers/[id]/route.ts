@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidateCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -74,6 +75,7 @@ export async function PATCH(
       },
     });
 
+    invalidateCatalog();
     return NextResponse.json({ trainer });
   } catch (err) {
     console.error("Update trainer error:", err);
@@ -93,6 +95,7 @@ export async function DELETE(
 
     const { id } = await context.params;
     await prisma.trainerProfile.delete({ where: { id } });
+    invalidateCatalog();
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Delete trainer error:", err);

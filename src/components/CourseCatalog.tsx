@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { onTablistKeyDown } from "@/lib/a11y";
 import Link from "next/link";
 import { Search, Clock, BookOpen, ArrowRight } from "lucide-react";
 import { AUDIENCE_LABELS, LEVEL_LABELS, formatRupiah } from "@/lib/format";
@@ -57,7 +58,7 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
   return (
     <div>
       <div className="filter-bar">
-        <div className="filter-tabs" role="tablist" aria-label="Filter segmen peserta">
+        <div className="filter-tabs" role="tablist" onKeyDown={onTablistKeyDown} aria-label="Filter segmen peserta">
           {AUDIENCES.map((item) => (
             <button
               key={item.key}

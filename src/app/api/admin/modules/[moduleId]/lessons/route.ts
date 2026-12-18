@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidateCatalog } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -63,6 +64,7 @@ export async function POST(
       },
     });
 
+    invalidateCatalog();
     return NextResponse.json({ lesson }, { status: 201 });
   } catch (err) {
     console.error("Create lesson error:", err);
@@ -92,5 +94,6 @@ export async function DELETE(req: Request) {
   }
 
   await prisma.lesson.delete({ where: { id: lessonId } });
+  invalidateCatalog();
   return NextResponse.json({ ok: true });
 }

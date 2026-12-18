@@ -112,7 +112,7 @@ export function CreateCourseForm({
 
       {open && (
         <form onSubmit={handleSubmit} style={{ marginTop: 22, paddingTop: 20, borderTop: "1px solid var(--border-subtle)" }}>
-          {error && <div className="alert-error">{error}</div>}
+          {error && <div className="alert-error" role="alert">{error}</div>}
           {success && <div className="alert-success">{success}</div>}
 
           <div

@@ -29,9 +29,9 @@ export default async function VerifyCertificateResultPage({
   return (
     <div className="section">
       <div className="container" style={{ maxWidth: 680 }}>
-        <Link href="/verify" className="btn btn-ghost btn-sm" style={{ paddingLeft: 0, marginBottom: 16 }}>
+        <Link href="/" className="btn btn-ghost btn-sm" style={{ paddingLeft: 0, marginBottom: 16 }}>
           <ArrowLeft size={16} strokeWidth={1.5} />
-          <span>Periksa nomor lain</span>
+          <span>Kembali ke beranda</span>
         </Link>
 
         {cert ? (

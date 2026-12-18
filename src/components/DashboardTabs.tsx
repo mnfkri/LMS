@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { onTablistKeyDown } from "@/lib/a11y";
 
 export type TabItem = {
   id: string;
@@ -21,7 +22,7 @@ export function DashboardTabs({
 
   return (
     <div>
-      <div className="workspace-tabs" role="tablist">
+      <div className="workspace-tabs" role="tablist" onKeyDown={onTablistKeyDown}>
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab?.id;
           return (

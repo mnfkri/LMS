@@ -17,6 +17,8 @@ export type ManagedUser = {
   role: string;
   segment: string;
   organization: string | null;
+  verifiedType: string | null;
+  verifiedUntil: string | null;
   createdAt: string;
 };
 
@@ -47,6 +49,30 @@ export function UserRoleManager({
         setError(data.error || "Gagal mengubah peran.");
       } else {
         setSuccess(`Peran ${data.user.name} diperbarui menjadi ${data.user.role}.`);
+        router.refresh();
+      }
+    } catch {
+      setError("Koneksi terganggu.");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  async function handleVerification(target: ManagedUser, type: string) {
+    setUpdatingId(target.id);
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch(`/api/admin/users/${target.id}/verification`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Gagal mengubah verifikasi.");
+      } else {
+        setSuccess(`Verifikasi ${target.name} diperbarui.`);
         router.refresh();
       }
     } catch {
@@ -89,7 +115,7 @@ export function UserRoleManager({
     <div className="surface-card" style={{ padding: 0, overflow: "hidden" }}>
       {(error || success) && (
         <div style={{ padding: "16px 20px 0" }}>
-          {error && <div className="alert-error" style={{ marginBottom: 0 }}>{error}</div>}
+          {error && <div className="alert-error" role="alert" style={{ marginBottom: 0 }}>{error}</div>}
           {success && <div className="alert-success" style={{ marginBottom: 0 }}>{success}</div>}
         </div>
       )}
@@ -99,6 +125,7 @@ export function UserRoleManager({
             <tr>
               <th>Nama &amp; email</th>
               <th>Segmen &amp; instansi</th>
+              <th>Verifikasi harga</th>
               <th>Bergabung</th>
               <th>Peran akses</th>
               <th>Aksi</th>
@@ -121,6 +148,25 @@ export function UserRoleManager({
                     <div style={{ fontSize: "0.76rem", color: "var(--ink-muted)", marginTop: 2 }}>
                       {u.organization || "-"}
                     </div>
+                  </td>
+                  <td>
+                    <select
+                      className="select"
+                      style={{ height: 34, width: "auto", minWidth: 130, fontSize: "0.82rem" }}
+                      value={u.verifiedType && u.verifiedUntil && new Date(u.verifiedUntil) > new Date() ? u.verifiedType : "NONE"}
+                      disabled={updatingId === u.id}
+                      onChange={(e) => handleVerification(u, e.target.value)}
+                      aria-label={`Verifikasi harga ${u.name}`}
+                    >
+                      <option value="NONE">Belum / Umum</option>
+                      <option value="MAHASISWA">Mahasiswa (12 bln)</option>
+                      <option value="DOSEN">Dosen (12 bln)</option>
+                    </select>
+                    {u.verifiedUntil && (
+                      <div style={{ fontSize: "0.72rem", color: "var(--ink-muted)", marginTop: 2 }}>
+                        s.d. {formatDateID(u.verifiedUntil)}
+                      </div>
+                    )}
                   </td>
                   <td style={{ fontSize: "0.82rem", color: "var(--ink-secondary)" }}>
                     {formatDateID(u.createdAt)}

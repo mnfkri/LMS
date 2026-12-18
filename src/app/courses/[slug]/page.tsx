@@ -16,6 +16,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { AUDIENCE_LABELS, LEVEL_LABELS, formatRupiah, parsePricingTiers } from "@/lib/format";
+import { eligibleTiers, activeVerification } from "@/lib/eligibility";
 import { FreePreviewPanel } from "@/components/FreePreviewPanel";
 
 export default async function CourseDetailPage({
@@ -45,6 +46,7 @@ export default async function CourseDetailPage({
   if (!course) notFound();
 
   const isStaff = user?.role === "ADMIN" || user?.role === "INSTRUCTOR";
+  if (!course.published && !isStaff) notFound();
   const [enrollment, pendingOrder] = user
     ? await Promise.all([
         prisma.enrollment.findUnique({
@@ -57,7 +59,11 @@ export default async function CourseDetailPage({
     : [null, null];
 
   const isUnlocked = Boolean(enrollment) || isStaff;
-  const tiers = parsePricingTiers(course.pricingTiersJson, course.price);
+  const allTiers = parsePricingTiers(course.pricingTiersJson, course.price);
+  // Visitors only see the price lists they may actually buy.
+  const tiers = eligibleTiers(allTiers, user);
+  const lowestPrice = tiers.length > 0 ? Math.min(...tiers.map((t) => t.price)) : course.price;
+  const verifiedAs = activeVerification(user);
   const totalLessons = course.modules.reduce((acc, m) => acc + m.lessons.length, 0);
 
   return (
@@ -242,11 +248,13 @@ export default async function CourseDetailPage({
                       color: "var(--brand-navy)",
                     }}
                   >
-                    {course.price > 0 ? `Mulai ${formatRupiah(course.price)}` : "Gratis"}
+                    {lowestPrice > 0 ? `Mulai ${formatRupiah(lowestPrice)}` : "Gratis"}
                   </div>
                   {tiers.length > 1 && (
                     <div style={{ fontSize: "0.78rem", color: "var(--brand-emerald)", marginTop: 2 }}>
-                      Tersedia {tiers.length} paket (Mahasiswa, Dosen, Reguler &amp; Voucher Korporat)
+                      {verifiedAs
+                        ? `Harga ${verifiedAs === "DOSEN" ? "Dosen" : "Mahasiswa"} terverifikasi aktif · ${tiers.length} paket tersedia`
+                        : `${tiers.length} paket tersedia · Harga Mahasiswa/Dosen untuk akun terverifikasi`}
                     </div>
                   )}
                 </div>

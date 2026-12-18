@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isDemoModeEnabled } from "@/lib/demo-mode";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Ticket, CheckCircle2, ShieldCheck, ArrowRight, Clock, Building2 } from "lucide-react";
@@ -20,7 +21,7 @@ export function CheckoutClient({
   tiers: PricingTier[];
 }) {
   const router = useRouter();
-  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+  const demoMode = isDemoModeEnabled();
   const [selectedTierKey, setSelectedTierKey] = useState(tiers[0]?.key || "reguler");
   const [voucherInput, setVoucherInput] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState<{
@@ -293,7 +294,7 @@ export function CheckoutClient({
               Terapkan
             </button>
           </div>
-          {voucherErr && <div className="alert-error" style={{ marginTop: 12, marginBottom: 0 }}>{voucherErr}</div>}
+          {voucherErr && <div className="alert-error" role="alert" style={{ marginTop: 12, marginBottom: 0 }}>{voucherErr}</div>}
           {voucherMsg && <div className="alert-success" style={{ marginTop: 12, marginBottom: 0 }}>{voucherMsg}</div>}
         </div>
 
@@ -440,7 +441,7 @@ export function CheckoutClient({
               </div>
             </div>
 
-            {error && <div className="alert-error">{error}</div>}
+            {error && <div className="alert-error" role="alert">{error}</div>}
 
             <button
               type="submit"
