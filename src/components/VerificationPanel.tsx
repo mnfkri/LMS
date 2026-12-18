@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Upload } from "lucide-react";
-import { DOC_LABELS, REQUIRED_DOCS, type DocKind } from "@/lib/verification";
+import { DOC_LABELS, MAX_TOTAL_BYTES, REQUIRED_DOCS, type DocKind } from "@/lib/verification";
 
 export type VerificationView = {
   activeType: "MAHASISWA" | "DOSEN" | null;
@@ -39,6 +39,12 @@ export function VerificationPanel({ view }: { view: VerificationView }) {
     setError("");
     setSuccess("");
     try {
+      const total = REQUIRED_DOCS[type].reduce((n, k) => n + (files[k]?.size || 0), 0);
+      if (total > MAX_TOTAL_BYTES) {
+        setError("Total ukuran berkas melebihi 4 MB. Kompres atau kecilkan berkas.");
+        setBusy(false);
+        return;
+      }
       const fd = new FormData();
       fd.set("type", type);
       fd.set("consent", consent ? "true" : "false");
@@ -117,7 +123,7 @@ export function VerificationPanel({ view }: { view: VerificationView }) {
 
           {REQUIRED_DOCS[type].map((k) => (
             <div className="form-group" key={k}>
-              <label htmlFor={`v-${k}`} className="form-label">{DOC_LABELS[k]} (PDF/JPG/PNG, maks. 4 MB)</label>
+              <label htmlFor={`v-${k}`} className="form-label">{DOC_LABELS[k]} (PDF/JPG/PNG)</label>
               <input
                 id={`v-${k}`}
                 type="file"
@@ -129,7 +135,7 @@ export function VerificationPanel({ view }: { view: VerificationView }) {
           ))}
           {type === "MAHASISWA" && (
             <p style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
-              Mahasiswa: transkrip nilai <em>atau</em> KTM aktif, ditambah KRS semester berjalan.
+              Total ukuran semua berkas maksimal 4 MB. Mahasiswa: transkrip nilai <em>atau</em> KTM aktif, ditambah KRS semester berjalan.
             </p>
           )}
 

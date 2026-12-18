@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { activeVerification } from "@/lib/eligibility";
 import { isVerificationStorageConfigured, uploadPrivateFile, deletePrivateFile } from "@/lib/google-drive";
-import { DOC_LABELS, MAX_FILE_BYTES, MAX_REJECTIONS, REQUIRED_DOCS, sniffFileType, type DocKind } from "@/lib/verification";
+import { DOC_LABELS, MAX_TOTAL_BYTES, MAX_REJECTIONS, REQUIRED_DOCS, sniffFileType, type DocKind } from "@/lib/verification";
 
 export const maxDuration = 60;
 
@@ -85,14 +85,16 @@ export async function POST(req: Request) {
 
     // Validate every file before uploading anything
     const kinds = REQUIRED_DOCS[type] as readonly DocKind[];
+    let totalBytes = 0;
     const prepared: { kind: DocKind; data: Buffer; mime: string; ext: string }[] = [];
     for (const kind of kinds) {
       const f = form.get(kind);
       if (!(f instanceof File) || f.size === 0) {
         return NextResponse.json({ error: `Dokumen wajib: ${DOC_LABELS[kind]}.` }, { status: 400 });
       }
-      if (f.size > MAX_FILE_BYTES) {
-        return NextResponse.json({ error: `${DOC_LABELS[kind]} maksimal 4 MB.` }, { status: 400 });
+      totalBytes += f.size;
+      if (totalBytes > MAX_TOTAL_BYTES) {
+        return NextResponse.json({ error: "Total ukuran dokumen maksimal 4 MB. Kompres atau kecilkan berkas." }, { status: 413 });
       }
       const data = Buffer.from(await f.arrayBuffer());
       const sniffed = sniffFileType(data);

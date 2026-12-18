@@ -1,7 +1,8 @@
 export const MAX_REJECTIONS = 3;
 export const VERIFICATION_MONTHS = 12;
 export const FILE_RETENTION_DAYS = 30;
-export const MAX_FILE_BYTES = 4 * 1024 * 1024; // keeps the request under the serverless body limit (4.5 MB)
+// Vercel rejects request bodies over 4.5 MB, so ALL files of one submission share a 4 MB budget.
+export const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
 
 export type DocKind = "TRANSKRIP_KTM" | "KRS" | "SURAT_MENGAJAR";
 
