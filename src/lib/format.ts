@@ -21,6 +21,8 @@ export type PricingTier = {
   label: string;
   price: number;
   note: string;
+  /** Optional explicit requirement; otherwise derived from the key ("mahasiswa" / "dosen"). */
+  requires?: "MAHASISWA" | "DOSEN";
 };
 
 export function parsePricingTiers(json?: string | null, fallbackPrice = 0): PricingTier[] {
@@ -36,6 +38,7 @@ export function parsePricingTiers(json?: string | null, fallbackPrice = 0): Pric
             label: String(t.label ?? "").trim() || "Reguler",
             price: Number.isFinite(Number(t.price)) ? Math.max(0, Math.round(Number(t.price))) : NaN,
             note: String(t.note ?? ""),
+            ...(t.requires === "MAHASISWA" || t.requires === "DOSEN" ? { requires: t.requires as "MAHASISWA" | "DOSEN" } : {}),
           }))
           .filter((t) => t.key && Number.isFinite(t.price));
         if (clean.length > 0) return clean;

@@ -37,6 +37,12 @@ enum PaymentMethod {
   VOUCHER_100
 }
 
+// Which promo price list an account is verified for (set by an Admin after checking documents).
+enum VerifiedType {
+  MAHASISWA
+  DOSEN
+}
+
 enum LessonType {
   VIDEO
   PPT
@@ -54,6 +60,8 @@ model User {
   role               UserRole            @default(STUDENT)
   segment            Segment             @default(UMUM)
   organization       String?
+  verifiedType       VerifiedType?
+  verifiedUntil      DateTime?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 

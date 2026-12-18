@@ -39,6 +39,14 @@ npx prisma db push
 
 Skrip berhenti tanpa mengubah apa pun jika ada nilai di luar daftar yang diizinkan. Database baru/kosong tidak perlu skrip ini.
 
+## Verifikasi harga Mahasiswa/Dosen (Fase 1)
+
+Paket harga `mahasiswa` dan `dosen` kini ditegakkan di server: hanya akun dengan `verifiedType` aktif (belum lewat `verifiedUntil`) yang boleh memesannya, dan tampilan hanya menunjukkan paket yang boleh dibeli. Sebelum Fase 2 (unggah dokumen) rilis, Admin menandai akun lewat tab **Kelola pengguna → Verifikasi harga** (berlaku 12 bulan). Akun lama bertipe Mahasiswa direset ke Umum dengan:
+
+```bash
+psql "$DATABASE_URL" -f prisma/sql/002_reset_unverified_segments.sql   # setelah npx prisma db push
+```
+
 ## Pengujian
 
 ```bash

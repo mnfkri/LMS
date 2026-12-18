@@ -13,6 +13,8 @@ export type SessionUser = {
   role: string;
   segment: string;
   organization: string | null;
+  verifiedType: "MAHASISWA" | "DOSEN" | null;
+  verifiedUntil: Date | null;
 };
 
 export async function createSession(userId: string) {
@@ -71,6 +73,8 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
           role: true,
           segment: true,
           organization: true,
+          verifiedType: true,
+          verifiedUntil: true,
         },
       },
     },

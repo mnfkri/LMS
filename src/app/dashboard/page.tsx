@@ -326,6 +326,8 @@ export default async function DashboardPage() {
             role: true,
             segment: true,
             organization: true,
+            verifiedType: true,
+            verifiedUntil: true,
             createdAt: true,
           },
           orderBy: { createdAt: "desc" },
@@ -581,6 +583,7 @@ export default async function DashboardPage() {
               <UserRoleManager
                 users={allUsers.map((u) => ({
                   ...u,
+                  verifiedUntil: u.verifiedUntil ? u.verifiedUntil.toISOString() : null,
                   createdAt: u.createdAt.toISOString(),
                 }))}
                 currentAdminId={user.id}

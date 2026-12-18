@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { parsePricingTiers } from "@/lib/format";
+import { eligibleTiers, tierRequirement } from "@/lib/eligibility";
 import { isDemoModeEnabled } from "@/lib/demo-mode";
 import { grantDriveFolderViewer } from "@/lib/google-drive";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -87,7 +88,25 @@ export async function POST(req: Request) {
     }
 
     const tiers = parsePricingTiers(course.pricingTiersJson, course.price);
-    const chosenTier = tiers.find((t) => t.key === tierKey) || tiers[0];
+    // Price tier is decided by the server: promo tiers need an active Mahasiswa/Dosen verification.
+    const requestedTier = tiers.find((t) => t.key === tierKey);
+    if (!requestedTier) {
+      return NextResponse.json({ error: "Paket harga tidak valid." }, { status: 400 });
+    }
+    const allowedTiers = eligibleTiers(tiers, user);
+    const chosenTier = allowedTiers.find((t) => t.key === requestedTier.key);
+    if (!chosenTier) {
+      const need = tierRequirement(requestedTier);
+      return NextResponse.json(
+        {
+          error:
+            need === "DOSEN"
+              ? "Paket ini khusus Dosen yang akunnya sudah diverifikasi Admin."
+              : "Paket ini khusus Mahasiswa yang akunnya sudah diverifikasi Admin.",
+        },
+        { status: 403 }
+      );
+    }
     const baseAmount = chosenTier.price;
 
     let discountAmount = 0;

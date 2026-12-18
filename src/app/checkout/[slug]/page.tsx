@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { parsePricingTiers } from "@/lib/format";
+import { eligibleTiers } from "@/lib/eligibility";
 import { CheckoutClient } from "@/components/CheckoutClient";
 
 export default async function CheckoutPage({
@@ -26,7 +27,7 @@ export default async function CheckoutPage({
     redirect(`/learn/${course.slug}`);
   }
 
-  const tiers = parsePricingTiers(course.pricingTiersJson, course.price);
+  const tiers = eligibleTiers(parsePricingTiers(course.pricingTiersJson, course.price), user);
 
   return (
     <div className="section">

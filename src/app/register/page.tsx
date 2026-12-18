@@ -129,6 +129,9 @@ export default function RegisterPage() {
               <option value="MAHASISWA">Mahasiswa / KSPM / Dosen</option>
               <option value="KORPORAT">Korporat / Bank / Dapen / Sekuritas</option>
             </select>
+          <p className="form-hint" style={{ fontSize: "0.78rem", color: "var(--ink-muted)", marginTop: 6 }}>
+            Harga Mahasiswa/Dosen hanya berlaku setelah dokumen akun diverifikasi Admin. Sebelum itu, harga Umum berlaku.
+          </p>
           </div>
 
           <div className="form-group">
