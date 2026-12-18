@@ -21,7 +21,8 @@ import { CourseRowActions } from "@/components/CourseRowActions";
 import { TrainerManager } from "@/components/TrainerManager";
 import { VerificationQueue } from "@/components/VerificationQueue";
 import { SiteStatsEditor } from "@/components/SiteStatsEditor";
-import { getSiteStats } from "@/lib/catalog";
+import { getSiteStats, readSiteContent } from "@/lib/catalog";
+import { SiteContentEditor } from "@/components/SiteContentEditor";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -402,6 +403,8 @@ export default async function DashboardPage() {
     isAdmin ? prisma.siteSetting.findUnique({ where: { key: "stats" } }) : Promise.resolve(null),
   ]);
   const siteStats = isAdmin ? await getSiteStats() : null;
+  // Editor reads fresh (uncached) data so an admin never edits a stale copy.
+  const siteContent = isAdmin ? await readSiteContent() : null;
 
   // Only the certificates that belong to the enrollments being displayed.
   const certificates =
@@ -637,6 +640,11 @@ export default async function DashboardPage() {
                 updatedBy={siteStatsRow?.updatedByName ?? null}
               />
             ) : null,
+          },
+          {
+            id: "site-content",
+            label: "Konten beranda",
+            content: siteContent ? <SiteContentEditor initial={siteContent} /> : null,
           },
           {
             id: "trainers",

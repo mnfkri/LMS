@@ -1,5 +1,6 @@
 import { unstable_cache, revalidateTag } from "next/cache";
 import { prisma } from "./prisma";
+import { DEFAULT_SITE_CONTENT, sanitizeSiteContent } from "./site-content";
 import { DEFAULT_SITE_STATS, computeAlumni, sanitizeSiteStats, type SiteStats } from "./site-stats";
 
 const TAG = "catalog";
@@ -107,6 +108,18 @@ export const getSiteStats = unstable_cache(
   ["site-stats"],
   { revalidate: TTL_SEC, tags: [TAG] }
 );
+
+export async function readSiteContent() {
+  const row = await prisma.siteSetting.findUnique({ where: { key: "content" } });
+  if (!row) return DEFAULT_SITE_CONTENT;
+  try {
+    return sanitizeSiteContent(JSON.parse(row.valueJson));
+  } catch {
+    return DEFAULT_SITE_CONTENT;
+  }
+}
+
+export const getSiteContent = unstable_cache(readSiteContent, ["site-content"], { revalidate: TTL_SEC, tags: [TAG] });
 
 /** Call from any route handler that changes courses, modules, lessons or trainers. */
 export function invalidateCatalog() {

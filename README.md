@@ -55,6 +55,10 @@ Pengguna mengunggah dokumen di **Profil → Verifikasi Mahasiswa/Dosen** (Mahasi
 
 Angka kepercayaan di beranda (kelulusan, per-program, alumni, pengalaman, mitra, nama badan hukum) diedit Admin di **Dashboard → Statistik situs** (tabel `SiteSetting`, cache 5 menit, langsung diperbarui saat disimpan). Alumni = *alumni awal* (default 15.200) + sertifikat LMS yang terbit sejak *tanggal acuan*. Jalankan `npx prisma db push` (tabel baru).
 
+### Fase 4: konten beranda
+
+Testimoni (teks saja), FAQ, nama klien, dan jalur karier diedit Admin di **Dashboard → Konten beranda** (tabel `SiteSetting`, key `content`; nilai bawaan ada di `src/lib/site-content.ts`). Trainer diisi lewat tab **Trainer halaman muka** (seed tidak membuat trainer).
+
 ## Pengujian
 
 ```bash
